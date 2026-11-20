@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, shareReplay } from 'rxjs';
 import { API_URL } from '../../core/http/api-url';
 import { Asset, AssetPayload } from './models/asset.model';
+import { AssignmentSummary, AssignPayload, GiveBackPayload } from './models/assignment.model';
 import { GlobalHistoryEntry, HistoryEntry, HistorySortKey } from './models/history.model';
 import { Lookups } from './models/lookup.model';
 import { Page } from '../../shared/models/page.model';
@@ -74,5 +75,23 @@ export class AssetsService {
 
 	validateAcquisition(id: number) {
 		return this.http.post<Asset>(`${this.url}/${id}/validate-acquisition`, {});
+	}
+
+	// ----- Affectations -----
+
+	assignments(assetId: number) {
+		return this.http.get<AssignmentSummary>(`${this.url}/${assetId}/assignments`);
+	}
+
+	assign(assetId: number, payload: AssignPayload) {
+		return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments`, payload);
+	}
+
+	transfer(assetId: number, assignmentId: number, payload: AssignPayload) {
+		return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments/${assignmentId}/transfer`, payload);
+	}
+
+	giveBack(assetId: number, assignmentId: number, payload: GiveBackPayload) {
+		return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments/${assignmentId}/return`, payload);
 	}
 }

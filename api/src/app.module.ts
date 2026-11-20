@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AssetsModule } from './assets/assets.module';
+import { AssignmentsModule } from './assignments/assignments.module';
 import { AuthModule } from './auth/auth.module';
 import { LookupsModule } from './lookups/lookups.module';
 import { OrganizationModule } from './organization/organization.module';
@@ -20,7 +21,11 @@ import { UsersModule } from './users/users.module';
         poolSize: 10,
         // pg ferme par défaut les connexions inactives après 10 s : avec une base distante, chaque
         // reconnexion (TCP + TLS + authentification) coûte plusieurs allers-retours, donc on les garde ouvertes plus longtemps.
-        extra: { idleTimeoutMillis: 300_000, connectionTimeoutMillis: 20_000, keepAlive: true },
+        extra: {
+          idleTimeoutMillis: 300_000,
+          connectionTimeoutMillis: 20_000,
+          keepAlive: true,
+        },
         // Journalise toute requête plus lente que 300 ms : montre ce qui est lent si le problème revient
         maxQueryExecutionTime: 300,
       }),
@@ -29,6 +34,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     LookupsModule,
     AssetsModule,
+    AssignmentsModule,
     OrganizationModule,
   ],
 })

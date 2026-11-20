@@ -1,9 +1,18 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Role } from './role.entity';
 
 @Entity('utilisateur')
 export class User {
-  @PrimaryGeneratedColumn('identity', { name: 'id_utilisateur', generatedIdentity: 'ALWAYS' })
+  @PrimaryGeneratedColumn('identity', {
+    name: 'id_utilisateur',
+    generatedIdentity: 'ALWAYS',
+  })
   id: number;
 
   @Column({ name: 'nom', length: 150 })

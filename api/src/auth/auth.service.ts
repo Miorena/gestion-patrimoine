@@ -26,7 +26,11 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role.label };
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role.label,
+    };
     return {
       accessToken: await this.jwtService.signAsync(payload),
       user: this.toProfile(user),
@@ -44,6 +48,11 @@ export class AuthService {
 
   // N'expose jamais le hash du mot de passe
   private toProfile(user: User) {
-    return { id: user.id, name: user.name, email: user.email, role: user.role.label };
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role.label,
+    };
   }
 }

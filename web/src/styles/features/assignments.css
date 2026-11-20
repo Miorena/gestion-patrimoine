@@ -1,0 +1,124 @@
+/* ---------- Onglet « Affectations » du panneau d'un bien ---------- */
+.asg {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.asg-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.2rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+.asg-stats {
+  display: flex;
+  gap: 1.6rem;
+}
+.asg-stats > div {
+  display: flex;
+  flex-direction: column;
+}
+.asg-stat-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.asg-stat-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.asg-bar {
+  flex: 1 1 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  order: 3; /* sous les chiffres et le bouton */
+}
+.asg-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.asg-status {
+  margin: 0;
+}
+.asg-hint {
+  margin: -0.4rem 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.asg-form {
+  padding: 1rem 1.1rem 0.2rem;
+  border: 1px solid var(--focus);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.asg-form .section-title {
+  margin-top: 0;
+}
+.asg-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.asg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.asg-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.asg-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.88rem;
+}
+.asg-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+}
+.asg-past .asg-row {
+  background: var(--surface-alt);
+}
+
+@media (max-width: 600px) {
+  .asg-row {
+    flex-wrap: wrap;
+  }
+  .asg-actions {
+    width: 100%;
+  }
+}
+
+.asg-qty {
+  flex: none;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}

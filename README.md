@@ -1,7 +1,7 @@
 # Gestion du patrimoine
 
 Application web de gestion d'un parc de biens (équipements, mobilier, véhicules, immobilier) : inventaire,
-suivi de l'état, validation de l'acquisition et historique de chaque modification.
+suivi de l'état, validation de l'acquisition, affectation aux services et agents, et historique de chaque modification.
 
 - **API** : NestJS + TypeORM + PostgreSQL
 - **Interface** : Angular
@@ -40,10 +40,20 @@ suivi de l'état, validation de l'acquisition et historique de chaque modificati
 **Fiche d'un bien**
 
 - Onglet **Informations** : les champs sont groupés par sections (Identification, Acquisition, Équipement ou Immobilier, Observations).
-- Onglet **Historique** : frise chronologique de toutes les actions (création, modification, validation), avec les valeurs avant → après.
+- Onglet **Affectations** : situation du bien et actions d'affectation (voir ci-dessous).
+- Onglet **Historique** : frise chronologique de toutes les actions (création, modification, validation, affectation, transfert, restitution), avec les valeurs avant → après.
 - Bouton **Modifier** : les mêmes champs deviennent modifiables, avec **Enregistrer** et **Annuler**.
 - Bouton **Nouveau** : formulaire vide. Annuler réaffiche la première ligne de la liste.
 - Bouton **Valider l'acquisition** pour les rôles autorisés.
+
+**Affectations** (onglet « Affectations » d'un bien)
+
+- **Affecter** un bien à un service, et éventuellement à un agent de ce service ; le **transférer** vers un autre service ou agent ; le **restituer**.
+- Un motif peut être saisi à chaque opération. Chaque mouvement est inscrit dans l'historique du bien.
+- Bien hors lot : un seul affectataire à la fois ; pour le changer, on utilise le transfert.
+- Bien géré par lot : on affecte, transfère ou restitue une **quantité** (partielle ou totale). L'onglet affiche le total, les unités affectées et les unités disponibles.
+  En cas d'opération partielle, le reliquat reste affecté au service d'origine.
+- Réservé à l'Administrateur et au Gestionnaire (les autres rôles voient l'onglet en lecture seule). Le bien doit avoir son acquisition validée et ne pas être dans un état final.
 
 **Navigation**
 
@@ -85,6 +95,7 @@ gestion-patrimoine/
 │   ├── src/
 │   │   ├── main.ts · app.module.ts
 │   │   ├── organization/         directions, services, agents (entities/, dto/)
+│   │   ├── assignments/          affectations, transferts, restitutions (entities/, dto/)
 │   │   ├── auth/                 connexion et JWT
 │   │   │   ├── decorators/       @Public, @Roles, @CurrentUser
 │   │   │   ├── guards/           garde JWT (globale) et garde des rôles
@@ -113,7 +124,8 @@ gestion-patrimoine/
 │   │           ├── settings/     paramètres : onglets utilisateurs et organisation
 │   │           ├── login/
 │   │           └── assets/       service, models/, utils/, constantes,
-│   │                             asset-list/ et asset-panel/ (liste + panneau de détail)
+│   │                             asset-list/ et asset-panel/ (liste + panneau de détail),
+│   │                             asset-assignments/ (onglet Affectations)
 │   ├── nginx.conf · proxy.conf.json
 │   └── dockerfile
 ├── docs/carnet_de_bord.md        décisions techniques et leurs raisons
@@ -135,7 +147,7 @@ son contrôleur, son service et, selon le besoin, `dto/` (ce que le client a le 
 | `common/`         | Seulement ce qui n'appartient à aucune fonctionnalité.                                            |
 | `database/`       | Migration, script SQL, seed : utilisés aussi par Docker, ne pas déplacer.                         |
 
-Ajouter une fonctionnalité (par exemple les affectations) : créer `src/assignments/` sur le modèle de `assets/`,
+Ajouter une fonctionnalité (par exemple les sorties) : créer `src/exits/` sur le modèle de `assignments/`,
 puis l'ajouter aux `imports` de `app.module.ts`.
 
 **Web : `core`, `shared`, `features`.**
@@ -273,7 +285,8 @@ PostgreSQL 18 (même version que Neon). Le schéma est créé par la migration `
 | `utilisateur`, `role`                                    | Comptes et rôles                                                                                 |
 | `compteur_code`                                          | Compteur par année qui produit les codes `PAT-AAAA-NNNNN`                                        |
 | `direction`, `service`, `agent`                          | Organisation, gérée dans Paramètres                                                              |
-| `affectation`, `sortie`                                  | Prévues pour la suite (non utilisées par l'interface)                                            |
+| `affectation`                                            | Mouvements d'un bien : affectation, transfert, retour (avec quantité pour les lots)              |
+| `sortie`                                                 | Prévue pour la suite (non utilisée par l'interface)                                              |
 
 La migration `AddRoles` ajoute les rôles Consultant, Chef de service et Auditeur / Comptable.
 Avec Docker elle s'exécute au démarrage de l'API ; en développement : `npm run migration:run` dans `api`.
@@ -319,12 +332,13 @@ La sauvegarde contient aussi les comptes (mots de passe hachés) : ne pas la com
 | Voir biens, détail, historique, historique global | oui          | oui          | oui         | oui             | oui        | oui                  |
 | Créer et modifier un bien                       | oui            | oui          | non         | non             | non        | non                  |
 | Valider l'acquisition (RG04)                    | oui            | non          | oui         | non             | non        | non                  |
+| Affecter, transférer, restituer un bien         | oui            | oui          | non         | non             | non        | non                  |
 | Paramètres (utilisateurs, organisation)         | oui            | non          | non         | non             | non        | non                  |
 
 Consultant et Auditeur / Comptable sont en lecture seule. Le Chef de service l'est aussi pour l'instant :
 ses droits sur les affectations et les sorties seront précisés avec ces fonctionnalités.
 
-Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition) n'apparaissent que pour les rôles autorisés,
+Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition, Affecter, Transférer, Restituer) n'apparaissent que pour les rôles autorisés,
 et l'API refuse de toute façon les actions non permises (erreur 403).
 
 ---
@@ -341,13 +355,17 @@ et l'API refuse de toute façon les actions non permises (erreur 403).
 | Lot          | Un bien immobilier n'est jamais géré par lot. Un bien hors lot a une quantité de 1.                                                                                                                 |
 | Date         | La date d'acquisition ne peut pas être dans le futur.                                                                                                                                               |
 | Localisation | La localisation, la catégorie et l'état doivent exister.                                                                                                                                            |
+| Affectation  | Exige une acquisition validée, un bien hors état final et sans sortie enregistrée. L'agent choisi doit appartenir au service choisi. La restitution reste possible dans tous les cas.                |
+| Quantités    | Hors lot, un seul affectataire (quantité 1). Pour un lot, la somme des quantités affectées ne dépasse jamais la quantité du bien (RG07, vérifiée par l'API et par un trigger de la base).          |
+| Lot affecté  | La quantité d'un lot ne peut pas être modifiée en dessous du nombre d'unités déjà affectées.                                                                                                        |
+| Concurrence  | Le bien est verrouillé pendant une affectation, un transfert ou une restitution : deux opérations simultanées ne peuvent pas dépasser la quantité.                                                  |
 | Code         | Généré par la base à la création, jamais modifiable.                                                                                                                                                |
 | Transaction  | Création et modification (bien + détails + historique) se font en une seule transaction : en cas d'erreur, rien n'est enregistré et aucun numéro de code n'est perdu.                               |
 
 Ces règles sont codées dans `api/src/assets/asset.rules.ts` (fonctions pures) et appliquées par `assets.service.ts`. Le code d'inventaire, la quantité affectée et l'historique en ajout seul sont garantis par la base (triggers de `schema_v2.sql`).
 
 L'historique enregistre la **création**, chaque **modification** (champ par champ, avant → après)
-et la **validation de l'acquisition**. Les détails d'équipement ou d'immobilier ne sont consignés que s'ils ont réellement changé.
+la **validation de l'acquisition**, ainsi que chaque **affectation**, **transfert** et **restitution** (avec les services, l'agent, la quantité et le motif). Les détails d'équipement ou d'immobilier ne sont consignés que s'ils ont réellement changé.
 
 ---
 
@@ -367,6 +385,10 @@ Préfixe `/api`. Toutes les routes sont protégées par un jeton JWT (en-tête `
 | PATCH   | `/assets/:id`                                  | Administrateur, Gestionnaire | Modifier un bien                   |
 | POST    | `/assets/:id/validate-acquisition`             | Administrateur, Responsable  | Valider l'acquisition              |
 | GET     | `/assets/history?page&limit&search&action&sort&order` | tous                  | Historique de tous les biens      |
+| GET     | `/assets/:id/assignments`                      | tous                         | Quantités (totale / affectée / disponible) et mouvements du bien |
+| POST    | `/assets/:id/assignments`                      | Administrateur, Gestionnaire | Affecter (`serviceId`, `agentId?`, `quantity?`, `reason?`) |
+| POST    | `/assets/:id/assignments/:aid/transfer`        | Administrateur, Gestionnaire | Transférer une affectation en cours (tout ou partie d'un lot) |
+| POST    | `/assets/:id/assignments/:aid/return`          | Administrateur, Gestionnaire | Restituer une affectation en cours (tout ou partie d'un lot) |
 | GET     | `/users`                                       | Administrateur               | Liste des utilisateurs             |
 | GET     | `/users/roles`                                 | Administrateur               | Rôles disponibles                  |
 | POST    | `/users`                                       | Administrateur               | Créer un utilisateur               |
@@ -427,6 +449,7 @@ La base est en français, le code en anglais.
 | équipement    | `AssetEquipment`            |
 | immobilier    | `AssetRealEstate`           |
 | lot           | `managedByLot` / `quantity` |
+| affectation   | `Assignment`                |
 
 Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs`, `chore`, avec le périmètre entre parenthèses (`feat(web): ...`).
 
@@ -434,10 +457,9 @@ Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs
 
 ## 13. Limites actuelles et suite prévue
 
-- **Processus de sortie** : la table `sortie` existe, mais il n'y a pas encore d'écran ni de route pour céder, réformer ou déclarer un bien perdu. Les états finaux ne sont donc pas atteignables depuis l'interface.
-- **Affectations** : les tables existent et l'organisation (directions, services, agents) se gère dans Paramètres,
-  mais il n'y a pas encore d'écran pour affecter, transférer ou retourner un bien.
-- **Droits à préciser** : Chef de service, Consultant et Auditeur / Comptable n'ont pour l'instant que la lecture.
+- **Processus de sortie** : la table `sortie` existe, mais il n'y a pas encore d'écran ni de route pour céder, réformer ou déclarer un bien perdu (demande par l'Administrateur ou le Gestionnaire, validation par le Responsable ou l'Administrateur). Les états finaux ne sont donc pas atteignables depuis l'interface.
+- **Affectations** : un bien affecté ne peut pas encore être consulté « par service » (liste des biens d'un service ou d'un agent) ; l'information se lit bien par bien.
+- **Droits à préciser** : Chef de service, Consultant et Auditeur / Comptable n'ont pour l'instant que la lecture. Les droits du Chef de service sur les affectations de son service restent à définir.
 - **Localisations** : pas de gestion dans l'interface ; on les ajoute en SQL (`INSERT INTO localisation (nom, type, id_parent) ...`). Le cache de l'API reconnaît une nouvelle localisation immédiatement.
 - **HTTPS** : non configuré (usage en réseau local).
 - **Tests automatisés** : pas encore écrits.

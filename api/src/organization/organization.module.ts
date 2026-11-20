@@ -7,9 +7,9 @@ import { OrganizationController } from './organization.controller';
 import { OrganizationService } from './organization.service';
 
 @Module({
-	imports: [TypeOrmModule.forFeature([Direction, Service, Agent])],
-	controllers: [OrganizationController],
-	providers: [OrganizationService],
-	exports: [TypeOrmModule],
+  imports: [TypeOrmModule.forFeature([Direction, Service, Agent])],
+  controllers: [OrganizationController],
+  providers: [OrganizationService],
+  exports: [TypeOrmModule],
 })
-export class OrganizationModule { }
+export class OrganizationModule {}

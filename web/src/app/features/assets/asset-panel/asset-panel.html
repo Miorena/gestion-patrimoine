@@ -61,6 +61,16 @@
         type="button"
         role="tab"
         class="tab"
+        [class.active]="tab() === 'assignments'"
+        [attr.aria-selected]="tab() === 'assignments'"
+        (click)="tab.set('assignments')"
+      >
+        Affectations
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
         [class.active]="tab() === 'history'"
         [attr.aria-selected]="tab() === 'history'"
         (click)="tab.set('history')"
@@ -407,6 +417,10 @@
             </div>
           </section>
         </form>
+      } @else if (tab() === 'assignments') {
+        @if (asset(); as a) {
+          <app-asset-assignments [asset]="a" [canManage]="canAssign" (changed)="onAssignmentsChanged()" />
+        }
       } @else {
         <!-- ===== Historique en frise chronologique ===== -->
         <ol class="timeline">

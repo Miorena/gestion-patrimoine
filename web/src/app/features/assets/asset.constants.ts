@@ -20,4 +20,7 @@ export const HISTORY_ACTIONS: Record<string, string> = {
 	ASSET_CREATED: 'Création',
 	ASSET_UPDATED: 'Modification',
 	ACQUISITION_VALIDATED: "Validation de l'acquisition",
+	ASSET_ASSIGNED: 'Affectation',
+	ASSET_TRANSFERRED: 'Transfert',
+	ASSET_RETURNED: 'Restitution',
 };

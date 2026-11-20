@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Repository } from 'typeorm';
@@ -15,7 +21,10 @@ export class UsersService {
   ) {}
 
   async findAll() {
-    const users = await this.usersRepository.find({ relations: { role: true }, order: { name: 'ASC' } });
+    const users = await this.usersRepository.find({
+      relations: { role: true },
+      order: { name: 'ASC' },
+    });
     return users.map((user) => this.toView(user));
   }
 
@@ -26,7 +35,9 @@ export class UsersService {
   async create(dto: CreateUserDto) {
     const email = dto.email.trim().toLowerCase();
     if (await this.usersRepository.existsBy({ email })) {
-      throw new ConflictException('Un utilisateur avec cette adresse e-mail existe déjà.');
+      throw new ConflictException(
+        'Un utilisateur avec cette adresse e-mail existe déjà.',
+      );
     }
     await this.assertRoleExists(dto.roleId);
 
@@ -48,13 +59,16 @@ export class UsersService {
     if (dto.roleId !== undefined && dto.roleId !== user.roleId) {
       // Évite qu'un administrateur se retire lui-même ses droits et verrouille l'administration
       if (id === currentUserId) {
-        throw new ForbiddenException('Vous ne pouvez pas modifier votre propre rôle.');
+        throw new ForbiddenException(
+          'Vous ne pouvez pas modifier votre propre rôle.',
+        );
       }
       await this.assertRoleExists(dto.roleId);
       user.roleId = dto.roleId;
     }
     if (dto.name !== undefined) user.name = dto.name;
-    if (dto.password !== undefined) user.passwordHash = await bcrypt.hash(dto.password, 10);
+    if (dto.password !== undefined)
+      user.passwordHash = await bcrypt.hash(dto.password, 10);
 
     // Mise à jour ciblée des seules colonnes modifiables
     await this.usersRepository.update(id, {
@@ -66,7 +80,10 @@ export class UsersService {
   }
 
   private async findOne(id: number) {
-    const user = await this.usersRepository.findOne({ where: { id }, relations: { role: true } });
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { role: true },
+    });
     if (!user) throw new NotFoundException(`Utilisateur ${id} introuvable`);
     return this.toView(user);
   }
@@ -79,6 +96,12 @@ export class UsersService {
 
   // N'expose jamais le hash du mot de passe
   private toView(user: User) {
-    return { id: user.id, name: user.name, email: user.email, roleId: user.roleId, role: user.role.label };
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      roleId: user.roleId,
+      role: user.role.label,
+    };
   }
 }

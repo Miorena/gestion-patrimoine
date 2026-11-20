@@ -9,12 +9,17 @@ async function seed() {
   const name = process.env.SEED_NAME ?? 'Administrateur';
   const roleLabel = process.env.SEED_ROLE ?? 'Administrateur';
   if (!email || !password || password.length < 8) {
-    throw new Error('SEED_EMAIL and SEED_PASSWORD (min 8 characters) are required');
+    throw new Error(
+      'SEED_EMAIL and SEED_PASSWORD (min 8 characters) are required',
+    );
   }
 
   await dataSource.initialize();
   try {
-    const roles = await dataSource.query('SELECT id_role FROM role WHERE libelle = $1', [roleLabel]);
+    const roles = await dataSource.query(
+      'SELECT id_role FROM role WHERE libelle = $1',
+      [roleLabel],
+    );
     if (roles.length === 0) throw new Error(`Unknown role "${roleLabel}"`);
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -25,9 +30,13 @@ async function seed() {
     );
 
     // Un bien a besoin d'un emplacement : on en crée un en attendant le CRUD des emplacements
-    const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM localisation');
+    const [{ count }] = await dataSource.query(
+      'SELECT COUNT(*)::int AS count FROM localisation',
+    );
     if (count === 0) {
-      await dataSource.query(`INSERT INTO localisation (nom, type) VALUES ('Siège (site principal)', 'site')`);
+      await dataSource.query(
+        `INSERT INTO localisation (nom, type) VALUES ('Siège (site principal)', 'site')`,
+      );
     }
     console.log(`User ${email} (${roleLabel}) ready.`);
   } finally {

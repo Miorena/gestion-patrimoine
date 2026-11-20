@@ -1,0 +1,167 @@
+<div class="asg">
+  @if (error(); as message) {
+    <div class="alert alert-error" role="alert">{{ message }}</div>
+  }
+
+  @if (loading()) {
+    <div class="panel-empty">
+      <div class="spinner" role="status" aria-label="Chargement"></div>
+    </div>
+  } @else if (summary(); as s) {
+    <!-- ===== Situation du bien ===== -->
+    <section class="asg-summary">
+      @if (isLot()) {
+        <div class="asg-stats">
+          <div><span class="asg-stat-value">{{ s.quantity }}</span><span class="asg-stat-label">Total</span></div>
+          <div><span class="asg-stat-value">{{ s.assigned }}</span><span class="asg-stat-label">Affectées</span></div>
+          <div><span class="asg-stat-value">{{ s.available }}</span><span class="asg-stat-label">Disponibles</span></div>
+        </div>
+        <div class="asg-bar" role="img" [attr.aria-label]="s.assigned + ' unités affectées sur ' + s.quantity">
+          <span [style.width.%]="assignedPercent()"></span>
+        </div>
+      } @else {
+        <p class="asg-status">
+          @if (current()[0]; as row) {
+            Affecté à <strong>{{ row.serviceName }}</strong>
+            @if (row.agentName) {
+              · {{ row.agentName }}
+            }
+          } @else {
+            <span class="muted">Ce bien n'est affecté à aucun service.</span>
+          }
+        </p>
+      }
+
+      @if (canManage()) {
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="!canAssign() || dialog() !== null" (click)="open('assign')">
+          Affecter
+        </button>
+      }
+    </section>
+
+    @if (canManage() && blockedReason(); as reason) {
+      <p class="asg-hint">{{ reason }}</p>
+    }
+
+    <!-- ===== Formulaire (affecter / transférer / restituer) ===== -->
+    @if (dialog(); as d) {
+      <form class="asg-form" [formGroup]="form" (ngSubmit)="submit()">
+        <h3 class="section-title">{{ dialogTitle() }}</h3>
+
+        @if (d.mode !== 'return') {
+          <div class="field">
+            <label for="asg-service">Service destinataire <span class="req">*</span></label>
+            <select id="asg-service" formControlName="serviceId">
+              <option [ngValue]="null" disabled>Choisir…</option>
+              @for (direction of directions(); track direction.id) {
+                <optgroup [label]="direction.name">
+                  @for (service of direction.services; track service.id) {
+                    <option [ngValue]="service.id">{{ service.name }}</option>
+                  }
+                </optgroup>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="asg-agent">Agent (facultatif)</label>
+            <select id="asg-agent" formControlName="agentId">
+              <option [ngValue]="null">Aucun agent en particulier</option>
+              @for (agent of agents(); track agent.id) {
+                <option [ngValue]="agent.id">{{ agent.firstName }} {{ agent.lastName }}</option>
+              }
+            </select>
+          </div>
+        }
+
+        @if (isLot()) {
+          <div class="field">
+            <label for="asg-quantity">Quantité (max. {{ maxQuantity() }})</label>
+            <input id="asg-quantity" type="number" min="1" [max]="maxQuantity()" formControlName="quantity" />
+            @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+              <small class="error">Saisissez une quantité entre 1 et {{ maxQuantity() }}.</small>
+            }
+          </div>
+        }
+
+        <div class="field">
+          <label for="asg-reason">Motif (facultatif)</label>
+          <input id="asg-reason" formControlName="reason" maxlength="500" />
+        </div>
+
+        <div class="asg-form-actions">
+          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="close()">Annuler</button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
+            {{ busy() ? 'Enregistrement…' : d.mode === 'assign' ? 'Affecter' : d.mode === 'transfer' ? 'Transférer' : 'Restituer' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    <!-- ===== Affectations en cours ===== -->
+    <section>
+      <h3 class="section-title">Affectations en cours</h3>
+      <ul class="asg-list">
+        @for (row of current(); track row.id) {
+          <li class="asg-row">
+            <div class="asg-main">
+              <strong>{{ row.serviceName }}</strong>
+              <span class="muted">{{ row.directionName }}</span>
+              @if (row.agentName) {
+                <span>Agent : {{ row.agentName }}</span>
+              }
+              <span class="muted">Depuis le {{ row.startDate | date: 'dd/MM/yyyy' }}</span>
+            </div>
+            @if (isLot()) {
+              <span class="asg-qty">{{ row.quantity }} unité(s)</span>
+            }
+            @if (canMove()) {
+              <div class="asg-actions">
+                <button type="button" class="btn btn-sm" [disabled]="dialog() !== null" (click)="open('transfer', row)">
+                  Transférer
+                </button>
+                <button type="button" class="btn btn-sm" [disabled]="dialog() !== null" (click)="open('return', row)">
+                  Restituer
+                </button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="empty">Aucune affectation en cours.</li>
+        }
+      </ul>
+    </section>
+
+    <!-- ===== Mouvements précédents ===== -->
+    @if (past().length > 0) {
+      <section>
+        <h3 class="section-title">Mouvements précédents</h3>
+        <ul class="asg-list asg-past">
+          @for (row of past(); track row.id) {
+            <li class="asg-row">
+              <div class="asg-main">
+                <strong>{{ typeLabel(row.type) }} · {{ row.serviceName }}</strong>
+                @if (row.agentName) {
+                  <span>Agent : {{ row.agentName }}</span>
+                }
+                <span class="muted">
+                  @if (row.type === 'retour') {
+                    Le {{ row.startDate | date: 'dd/MM/yyyy' }}
+                  } @else {
+                    Du {{ row.startDate | date: 'dd/MM/yyyy' }} au {{ row.endDate | date: 'dd/MM/yyyy' }}
+                  }
+                  @if (row.reason) {
+                    · {{ row.reason }}
+                  }
+                </span>
+              </div>
+              @if (isLot()) {
+                <span class="asg-qty">{{ row.quantity }} unité(s)</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>

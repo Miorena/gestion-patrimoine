@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AssetAssignments } from '../asset-assignments/asset-assignments';
 import { AssetsService } from '../assets.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { errorMessage } from '../../../core/http/http-error';
@@ -18,7 +19,7 @@ export type PanelMode = 'view' | 'edit' | 'create';
 
 @Component({
 	selector: 'app-asset-panel',
-	imports: [ReactiveFormsModule, DatePipe, DecimalPipe],
+	imports: [ReactiveFormsModule, DatePipe, DecimalPipe, AssetAssignments],
 	templateUrl: './asset-panel.html',
 })
 export class AssetPanel {
@@ -45,7 +46,7 @@ export class AssetPanel {
 	protected readonly asset = signal<Asset | null>(null);
 	protected readonly history = signal<HistoryEntry[]>([]);
 	protected readonly family = signal<AssetFamily | null>(null); // famille choisie dans le formulaire
-	protected readonly tab = signal<'info' | 'history'>('info');
+	protected readonly tab = signal<'info' | 'assignments' | 'history'>('info');
 	protected readonly loading = signal(false);
 	protected readonly saving = signal(false);
 	protected readonly busy = signal(false); // validation de l'acquisition en cours
@@ -53,6 +54,8 @@ export class AssetPanel {
 
 	protected readonly editing = computed(() => this.mode() !== 'view');
 	protected readonly canEdit = this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.MANAGER);
+	// Affecter, transférer et restituer : Administrateur et Gestionnaire
+	protected readonly canAssign = this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.MANAGER);
 	protected readonly canValidate = computed(
 		() => this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.SUPERVISOR) && this.asset()?.acquisitionValidated === false,
 	);
@@ -186,9 +189,16 @@ export class AssetPanel {
 		});
 	}
 
+	// Après une affectation, un transfert ou une restitution : l'historique du bien a une nouvelle ligne
+	protected onAssignmentsChanged() {
+		const current = this.asset();
+		if (current) this.loadHistory(current.id);
+	}
+
 	protected dotClass(action: string) {
 		if (action === 'ASSET_CREATED') return 'dot-create';
 		if (action === 'ACQUISITION_VALIDATED') return 'dot-valid';
+		if (action === 'ASSET_ASSIGNED' || action === 'ASSET_TRANSFERRED' || action === 'ASSET_RETURNED') return 'dot-assign';
 		return 'dot-update';
 	}
 

@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/types/jwt-payload.interface';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -11,47 +21,54 @@ import { UpdateAssetDto } from './dto/update-asset.dto';
 
 @Controller('assets')
 export class AssetsController {
-	constructor(private readonly assetsService: AssetsService) { }
+  constructor(private readonly assetsService: AssetsService) {}
 
-	// La lecture est ouverte à tout utilisateur authentifié
-	@Get()
-	findAll(@Query() query: ListAssetsQueryDto) {
-		return this.assetsService.findAll(query);
-	}
+  // La lecture est ouverte à tout utilisateur authentifié
+  @Get()
+  findAll(@Query() query: ListAssetsQueryDto) {
+    return this.assetsService.findAll(query);
+  }
 
-	// Historique global (tous les biens) : déclaré avant ':id' pour que "history" ne soit pas lu comme un identifiant
-	@Get('history')
-	findAllHistory(@Query() query: ListHistoryQueryDto) {
-		return this.assetsService.findAllHistory(query);
-	}
+  // Historique global (tous les biens) : déclaré avant ':id' pour que "history" ne soit pas lu comme un identifiant
+  @Get('history')
+  findAllHistory(@Query() query: ListHistoryQueryDto) {
+    return this.assetsService.findAllHistory(query);
+  }
 
-	@Get(':id')
-	findOne(@Param('id', ParseIntPipe) id: number) {
-		return this.assetsService.findOne(id);
-	}
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.assetsService.findOne(id);
+  }
 
-	@Get(':id/history')
-	findHistory(@Param('id', ParseIntPipe) id: number) {
-		return this.assetsService.findHistory(id);
-	}
+  @Get(':id/history')
+  findHistory(@Param('id', ParseIntPipe) id: number) {
+    return this.assetsService.findHistory(id);
+  }
 
-	@Roles(RoleName.ADMINISTRATOR, RoleName.MANAGER)
-	@Post()
-	create(@Body() dto: CreateAssetDto, @CurrentUser() user: JwtPayload) {
-		return this.assetsService.create(dto, user.sub);
-	}
+  @Roles(RoleName.ADMINISTRATOR, RoleName.MANAGER)
+  @Post()
+  create(@Body() dto: CreateAssetDto, @CurrentUser() user: JwtPayload) {
+    return this.assetsService.create(dto, user.sub);
+  }
 
-	@Roles(RoleName.ADMINISTRATOR, RoleName.MANAGER)
-	@Patch(':id')
-	update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateAssetDto, @CurrentUser() user: JwtPayload) {
-		return this.assetsService.update(id, dto, user.sub);
-	}
+  @Roles(RoleName.ADMINISTRATOR, RoleName.MANAGER)
+  @Patch(':id')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAssetDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.assetsService.update(id, dto, user.sub);
+  }
 
-	// Hypothèse : la validation revient au superviseur (et à l'administrateur)
-	@Roles(RoleName.ADMINISTRATOR, RoleName.SUPERVISOR)
-	@Post(':id/validate-acquisition')
-	@HttpCode(200)
-	validateAcquisition(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
-		return this.assetsService.validateAcquisition(id, user.sub);
-	}
+  // Hypothèse : la validation revient au superviseur (et à l'administrateur)
+  @Roles(RoleName.ADMINISTRATOR, RoleName.SUPERVISOR)
+  @Post(':id/validate-acquisition')
+  @HttpCode(200)
+  validateAcquisition(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.assetsService.validateAcquisition(id, user.sub);
+  }
 }

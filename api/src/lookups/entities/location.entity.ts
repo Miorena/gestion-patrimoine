@@ -2,7 +2,10 @@ import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('localisation')
 export class Location {
-  @PrimaryGeneratedColumn('identity', { name: 'id_localisation', generatedIdentity: 'ALWAYS' })
+  @PrimaryGeneratedColumn('identity', {
+    name: 'id_localisation',
+    generatedIdentity: 'ALWAYS',
+  })
   id: number;
 
   @Column({ name: 'nom', length: 150 })

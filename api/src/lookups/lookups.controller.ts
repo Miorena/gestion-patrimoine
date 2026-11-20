@@ -9,9 +9,11 @@ import { State } from './entities/state.entity';
 @Controller('lookups')
 export class LookupsController {
   constructor(
-    @InjectRepository(Category) private readonly categories: Repository<Category>,
+    @InjectRepository(Category)
+    private readonly categories: Repository<Category>,
     @InjectRepository(State) private readonly states: Repository<State>,
-    @InjectRepository(Location) private readonly locations: Repository<Location>,
+    @InjectRepository(Location)
+    private readonly locations: Repository<Location>,
   ) {}
 
   @Get()
