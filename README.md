@@ -1,7 +1,7 @@
 # Gestion du patrimoine
 
 Application web de gestion d'un parc de biens (équipements, mobilier, véhicules, immobilier) : inventaire,
-suivi de l'état, validation de l'acquisition, affectation aux services et agents, et historique de chaque modification.
+suivi de l'état, validation de l'acquisition, affectation aux services et agents, sortie du patrimoine, et historique de chaque modification.
 
 - **API** : NestJS + TypeORM + PostgreSQL
 - **Interface** : Angular
@@ -55,9 +55,18 @@ suivi de l'état, validation de l'acquisition, affectation aux services et agent
   En cas d'opération partielle, le reliquat reste affecté au service d'origine.
 - Réservé à l'Administrateur et au Gestionnaire (les autres rôles voient l'onglet en lecture seule). Le bien doit avoir son acquisition validée et ne pas être dans un état final.
 
+**Sorties** (onglet « Sortie » d'un bien, et page « Sorties » du menu)
+
+- Une **demande de sortie** précise le motif (réforme, cession, perte / vol, destruction), la valeur résiduelle et un commentaire.
+- Bien géré par lot : on peut faire sortir **une partie du lot** ou le lot entier. Hors lot, le bien sort en entier.
+- Un bien (ou une unité) encore **affecté** ne peut pas sortir : il faut d'abord le restituer. Les unités d'une demande en attente sont **réservées** : elles ne peuvent plus être affectées.
+- Une demande passe par les statuts **en attente**, puis **validée**, **refusée** (motif obligatoire) ou **annulée**.
+- À la validation : si toutes les unités restantes sortent, le bien passe dans l'état final du motif (Cédé, Réformé ou Perdu ; la destruction donne Réformé) ; pour une sortie partielle, la quantité du lot diminue.
+- Demander ou annuler : Administrateur et Gestionnaire. Valider ou refuser : Responsable et Administrateur, personne d'autre. La page « Sorties » liste les demandes (par défaut celles en attente) avec recherche et filtre par statut.
+
 **Navigation**
 
-- Menu latéral (icône en haut à gauche) : Accueil, Historique, Paramètres, Déconnexion (en rouge, en bas du panneau).
+- Menu latéral (icône en haut à gauche) : Accueil, Historique, Sorties, Paramètres, Déconnexion (en rouge, en bas du panneau).
 - **Historique global** (`/history`) : tous les événements de tous les biens dans un seul tableau, avec recherche
   (bien, code, utilisateur, détails), filtre par type d'action, tri par colonne et pagination.
 
@@ -96,6 +105,7 @@ gestion-patrimoine/
 │   │   ├── main.ts · app.module.ts
 │   │   ├── organization/         directions, services, agents (entities/, dto/)
 │   │   ├── assignments/          affectations, transferts, restitutions (entities/, dto/)
+│   │   ├── exits/                demandes de sortie et leur validation (entities/, dto/)
 │   │   ├── auth/                 connexion et JWT
 │   │   │   ├── decorators/       @Public, @Roles, @CurrentUser
 │   │   │   ├── guards/           garde JWT (globale) et garde des rôles
@@ -121,11 +131,12 @@ gestion-patrimoine/
 │   │       ├── shared/           éléments génériques sans logique métier (pagination)
 │   │       └── features/
 │   │           ├── history/      historique global (recherche, filtre, tri)
+│   │           ├── exits/        page Sorties (liste, validation, refus)
 │   │           ├── settings/     paramètres : onglets utilisateurs et organisation
 │   │           ├── login/
 │   │           └── assets/       service, models/, utils/, constantes,
 │   │                             asset-list/ et asset-panel/ (liste + panneau de détail),
-│   │                             asset-assignments/ (onglet Affectations)
+│   │                             asset-assignments/ et asset-exits/ (onglets Affectations et Sortie)
 │   ├── nginx.conf · proxy.conf.json
 │   └── dockerfile
 ├── docs/carnet_de_bord.md        décisions techniques et leurs raisons
@@ -147,7 +158,7 @@ son contrôleur, son service et, selon le besoin, `dto/` (ce que le client a le 
 | `common/`         | Seulement ce qui n'appartient à aucune fonctionnalité.                                            |
 | `database/`       | Migration, script SQL, seed : utilisés aussi par Docker, ne pas déplacer.                         |
 
-Ajouter une fonctionnalité (par exemple les sorties) : créer `src/exits/` sur le modèle de `assignments/`,
+Ajouter une fonctionnalité (par exemple les sorties) : créer un dossier `src/<nom>/` sur le modèle de `exits/`,
 puis l'ajouter aux `imports` de `app.module.ts`.
 
 **Web : `core`, `shared`, `features`.**
@@ -286,9 +297,10 @@ PostgreSQL 18 (même version que Neon). Le schéma est créé par la migration `
 | `compteur_code`                                          | Compteur par année qui produit les codes `PAT-AAAA-NNNNN`                                        |
 | `direction`, `service`, `agent`                          | Organisation, gérée dans Paramètres                                                              |
 | `affectation`                                            | Mouvements d'un bien : affectation, transfert, retour (avec quantité pour les lots)              |
-| `sortie`                                                 | Prévue pour la suite (non utilisée par l'interface)                                              |
+| `sortie`                                                 | Demandes de sortie : motif, quantité, statut, demandeur, décision                                |
 
 La migration `AddRoles` ajoute les rôles Consultant, Chef de service et Auditeur / Comptable.
+La migration `ReworkExits` recrée la table `sortie` (plusieurs sorties par bien, quantité, statuts, demandeur et décideur) : l'ancienne table n'était utilisée par aucun écran.
 Avec Docker elle s'exécute au démarrage de l'API ; en développement : `npm run migration:run` dans `api`.
 
 **Catégories** : Mobilier, Informatique & Télécom, Véhicules, Équipements techniques, Immobilier, Autres (la famille _immobilier_ concerne seulement la catégorie Immobilier).
@@ -333,12 +345,14 @@ La sauvegarde contient aussi les comptes (mots de passe hachés) : ne pas la com
 | Créer et modifier un bien                       | oui            | oui          | non         | non             | non        | non                  |
 | Valider l'acquisition (RG04)                    | oui            | non          | oui         | non             | non        | non                  |
 | Affecter, transférer, restituer un bien         | oui            | oui          | non         | non             | non        | non                  |
+| Demander ou annuler une sortie                  | oui            | oui          | non         | non             | non        | non                  |
+| Valider ou refuser une sortie                   | oui            | non          | oui         | non             | non        | non                  |
 | Paramètres (utilisateurs, organisation)         | oui            | non          | non         | non             | non        | non                  |
 
 Consultant et Auditeur / Comptable sont en lecture seule. Le Chef de service l'est aussi pour l'instant :
-ses droits sur les affectations et les sorties seront précisés avec ces fonctionnalités.
+ses droits sur les affectations de son service restent à préciser.
 
-Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition, Affecter, Transférer, Restituer) n'apparaissent que pour les rôles autorisés,
+Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition, Affecter, Transférer, Restituer, Demander une sortie, Valider, Refuser) n'apparaissent que pour les rôles autorisés,
 et l'API refuse de toute façon les actions non permises (erreur 403).
 
 ---
@@ -349,7 +363,7 @@ et l'API refuse de toute façon les actions non permises (erreur 403).
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **RG04**     | Un bien ne peut passer « En service » qu'une fois son acquisition validée. L'état est grisé dans le formulaire tant que ce n'est pas fait.                                                          |
 | Validation   | L'acquisition ne se valide qu'une fois (sinon erreur 409) et l'action est inscrite dans l'historique.                                                                                               |
-| États finaux | Cédé, Réformé et Perdu ne peuvent pas être choisis dans le formulaire : ils sont réservés au processus de sortie (pas encore développé). Un bien déjà dans un état final ne peut plus être modifié. |
+| États finaux | Cédé, Réformé et Perdu ne peuvent pas être choisis dans le formulaire : ils sont réservés au processus de sortie (validation d'une sortie). Un bien déjà dans un état final ne peut plus être modifié. |
 | Création     | Un nouveau bien ne peut pas être créé directement dans un état final.                                                                                                                               |
 | Famille      | Un bien garde sa famille : à la modification, seules les catégories de la même famille sont proposées. Les détails fournis doivent correspondre à la famille (équipement ou immobilier).            |
 | Lot          | Un bien immobilier n'est jamais géré par lot. Un bien hors lot a une quantité de 1.                                                                                                                 |
@@ -359,6 +373,8 @@ et l'API refuse de toute façon les actions non permises (erreur 403).
 | Quantités    | Hors lot, un seul affectataire (quantité 1). Pour un lot, la somme des quantités affectées ne dépasse jamais la quantité du bien (RG07, vérifiée par l'API et par un trigger de la base).          |
 | Lot affecté  | La quantité d'un lot ne peut pas être modifiée en dessous du nombre d'unités déjà affectées.                                                                                                        |
 | Concurrence  | Le bien est verrouillé pendant une affectation, un transfert ou une restitution : deux opérations simultanées ne peuvent pas dépasser la quantité.                                                  |
+| Sortie       | Un bien (ou une unité) affecté ne peut pas sortir : on le restitue d'abord. Les unités d'une demande en attente sont réservées (non affectables). Hors lot, la sortie est entière ; pour un lot, elle peut être partielle.          |
+| Décision     | Seuls un Responsable ou un Administrateur valident ou refusent. Une demande n'est décidée qu'une fois (sinon erreur 409). Le refus exige un motif. Après validation, la quantité (sortie partielle) ou l'état (sortie totale) change. |
 | Code         | Généré par la base à la création, jamais modifiable.                                                                                                                                                |
 | Transaction  | Création et modification (bien + détails + historique) se font en une seule transaction : en cas d'erreur, rien n'est enregistré et aucun numéro de code n'est perdu.                               |
 
@@ -389,6 +405,12 @@ Préfixe `/api`. Toutes les routes sont protégées par un jeton JWT (en-tête `
 | POST    | `/assets/:id/assignments`                      | Administrateur, Gestionnaire | Affecter (`serviceId`, `agentId?`, `quantity?`, `reason?`) |
 | POST    | `/assets/:id/assignments/:aid/transfer`        | Administrateur, Gestionnaire | Transférer une affectation en cours (tout ou partie d'un lot) |
 | POST    | `/assets/:id/assignments/:aid/return`          | Administrateur, Gestionnaire | Restituer une affectation en cours (tout ou partie d'un lot) |
+| GET     | `/assets/:id/exits`                            | tous                         | Unités pouvant sortir et demandes du bien |
+| POST    | `/assets/:id/exits`                            | Administrateur, Gestionnaire | Demander une sortie (`reason`, `quantity?`, `residualValue?`, `comment?`) |
+| GET     | `/exits?page&limit&search&status`              | tous                         | Toutes les demandes de sortie      |
+| POST    | `/exits/:id/validate`                          | Administrateur, Responsable  | Valider la sortie                  |
+| POST    | `/exits/:id/reject`                            | Administrateur, Responsable  | Refuser (`comment` obligatoire)    |
+| POST    | `/exits/:id/cancel`                            | Administrateur, Gestionnaire | Annuler une demande en attente     |
 | GET     | `/users`                                       | Administrateur               | Liste des utilisateurs             |
 | GET     | `/users/roles`                                 | Administrateur               | Rôles disponibles                  |
 | POST    | `/users`                                       | Administrateur               | Créer un utilisateur               |
@@ -450,6 +472,7 @@ La base est en français, le code en anglais.
 | immobilier    | `AssetRealEstate`           |
 | lot           | `managedByLot` / `quantity` |
 | affectation   | `Assignment`                |
+| sortie        | `Exit`                      |
 
 Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs`, `chore`, avec le périmètre entre parenthèses (`feat(web): ...`).
 
@@ -457,7 +480,7 @@ Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs
 
 ## 13. Limites actuelles et suite prévue
 
-- **Processus de sortie** : la table `sortie` existe, mais il n'y a pas encore d'écran ni de route pour céder, réformer ou déclarer un bien perdu (demande par l'Administrateur ou le Gestionnaire, validation par le Responsable ou l'Administrateur). Les états finaux ne sont donc pas atteignables depuis l'interface.
+- **Sorties** : pas de document de sortie (procès-verbal) imprimable pour l'instant ; la destruction est rangée dans l'état « Réformé ».
 - **Affectations** : un bien affecté ne peut pas encore être consulté « par service » (liste des biens d'un service ou d'un agent) ; l'information se lit bien par bien.
 - **Droits à préciser** : Chef de service, Consultant et Auditeur / Comptable n'ont pour l'instant que la lecture. Les droits du Chef de service sur les affectations de son service restent à définir.
 - **Localisations** : pas de gestion dans l'interface ; on les ajoute en SQL (`INSERT INTO localisation (nom, type, id_parent) ...`). Le cache de l'API reconnaît une nouvelle localisation immédiatement.

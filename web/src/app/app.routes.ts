@@ -17,6 +17,12 @@ export const routes: Routes = [
 		loadComponent: () => import('./features/history/history-page').then((m) => m.HistoryPage),
 	},
 	{
+		// Demandes de sortie du patrimoine : liste, validation et refus
+		path: 'exits',
+		canActivate: [authGuard],
+		loadComponent: () => import('./features/exits/exits-page').then((m) => m.ExitsPage),
+	},
+	{
 		// Paramètres : utilisateurs et organisation, réservés à l'administrateur
 		path: 'settings',
 		canActivate: [authGuard, roleGuard(ROLE.ADMINISTRATOR)],

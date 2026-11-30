@@ -1,0 +1,134 @@
+<section class="history-card">
+  <header class="history-head">
+    <div class="page-title">
+      <h1>Sorties</h1>
+      <p class="subtitle">{{ total() }} demande(s) de sortie du patrimoine</p>
+    </div>
+  </header>
+
+  <div class="history-filters">
+    <input
+      type="search"
+      class="search"
+      [formControl]="search"
+      placeholder="Rechercher (bien, code, demandeur)…"
+      aria-label="Rechercher une demande de sortie"
+    />
+    <select [formControl]="status" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option>
+      @for (item of statuses; track item.value) {
+        <option [value]="item.value">{{ item.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (error(); as message) {
+    <div class="alert alert-error history-alert" role="alert">{{ message }}</div>
+  }
+
+  <!-- ===== Confirmation d'une validation ou d'un refus ===== -->
+  @if (decision(); as d) {
+    <form class="exit-confirm" (ngSubmit)="confirm()">
+      @if (d.mode === 'validate') {
+        <h3>Valider la sortie de « {{ d.row.assetDesignation }} » ?</h3>
+        <p>
+          {{ reasonLabel(d.row.reason) }}
+          @if (d.row.managedByLot) {
+            — {{ d.row.quantity }} unité(s) sur {{ d.row.assetQuantity }}
+          }
+          . {{ consequence() }}
+        </p>
+      } @else {
+        <h3>Refuser la sortie de « {{ d.row.assetDesignation }} »</h3>
+        <div class="field">
+          <label for="reject-comment">Motif du refus <span class="req">*</span></label>
+          <input id="reject-comment" [formControl]="rejectComment" maxlength="500" />
+          @if (rejectComment.touched && !rejectComment.value.trim()) {
+            <small class="error">Le motif du refus est obligatoire.</small>
+          }
+        </div>
+      }
+      <div class="exit-confirm-actions">
+        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="closeDecision()">Annuler</button>
+        <button type="submit" class="btn btn-sm" [class.btn-primary]="d.mode === 'validate'" [class.btn-danger-outline]="d.mode === 'reject'" [disabled]="busy()">
+          {{ d.mode === 'validate' ? 'Valider la sortie' : 'Refuser la demande' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <div class="history-scroll">
+    @if (loading()) {
+      <div class="progress" role="progressbar" aria-label="Chargement"></div>
+    }
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th class="plain-th">Demande</th>
+          <th class="plain-th">Bien</th>
+          <th class="plain-th">Motif</th>
+          <th class="plain-th">Quantité</th>
+          <th class="plain-th">Valeur résiduelle</th>
+          <th class="plain-th">Statut</th>
+          <th class="plain-th"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of items(); track row.id) {
+          <tr>
+            <td class="nowrap">
+              {{ row.requestDate | date: 'dd/MM/yyyy' }}
+              <span class="muted block">{{ row.requestedByName }}</span>
+            </td>
+            <td>
+              <span class="history-asset">{{ row.assetDesignation }}</span>
+              <span class="code">{{ row.assetCode }}</span>
+            </td>
+            <td>
+              {{ reasonLabel(row.reason) }}
+              @if (row.comment) {
+                <span class="muted block">{{ row.comment }}</span>
+              }
+            </td>
+            <td class="nowrap">{{ row.quantity }}</td>
+            <td class="nowrap">{{ row.residualValue | number: '1.2-2' : 'fr' }}</td>
+            <td>
+              <span class="badge" [class]="'badge ' + statusOf(row.status).badge">{{ statusOf(row.status).label }}</span>
+              @if (row.status !== 'en_attente') {
+                <span class="muted block">
+                  {{ row.decisionDate | date: 'dd/MM/yyyy' }} · {{ row.decidedByName }}
+                </span>
+              }
+              @if (row.decisionComment) {
+                <span class="muted block">{{ row.decisionComment }}</span>
+              }
+            </td>
+            <td class="exit-actions">
+              @if (row.status === 'en_attente') {
+                @if (canDecide) {
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="busy() || decision() !== null" (click)="ask('validate', row)">Valider</button>
+                  <button type="button" class="btn btn-sm" [disabled]="busy() || decision() !== null" (click)="ask('reject', row)">Refuser</button>
+                }
+                @if (canCancel) {
+                  <button type="button" class="btn btn-sm" [disabled]="busy() || decision() !== null" (click)="cancel(row)">Annuler</button>
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty">{{ loading() ? 'Chargement…' : 'Aucune demande de sortie.' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="list-footer">
+    <span>Page {{ page() }} / {{ pageCount() }}</span>
+    <div class="pager">
+      <button type="button" class="btn btn-sm" [disabled]="page() <= 1" (click)="goTo(page() - 1)">Précédent</button>
+      <button type="button" class="btn btn-sm" [disabled]="page() >= pageCount()" (click)="goTo(page() + 1)">Suivant</button>
+    </div>
+  </footer>
+</section>

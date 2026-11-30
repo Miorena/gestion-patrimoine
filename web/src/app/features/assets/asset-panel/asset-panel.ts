@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AssetAssignments } from '../asset-assignments/asset-assignments';
+import { AssetExits } from '../asset-exits/asset-exits';
 import { AssetsService } from '../assets.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { errorMessage } from '../../../core/http/http-error';
@@ -19,7 +20,7 @@ export type PanelMode = 'view' | 'edit' | 'create';
 
 @Component({
 	selector: 'app-asset-panel',
-	imports: [ReactiveFormsModule, DatePipe, DecimalPipe, AssetAssignments],
+	imports: [ReactiveFormsModule, DatePipe, DecimalPipe, AssetAssignments, AssetExits],
 	templateUrl: './asset-panel.html',
 })
 export class AssetPanel {
@@ -46,7 +47,7 @@ export class AssetPanel {
 	protected readonly asset = signal<Asset | null>(null);
 	protected readonly history = signal<HistoryEntry[]>([]);
 	protected readonly family = signal<AssetFamily | null>(null); // famille choisie dans le formulaire
-	protected readonly tab = signal<'info' | 'assignments' | 'history'>('info');
+	protected readonly tab = signal<'info' | 'assignments' | 'exits' | 'history'>('info');
 	protected readonly loading = signal(false);
 	protected readonly saving = signal(false);
 	protected readonly busy = signal(false); // validation de l'acquisition en cours
@@ -189,7 +190,7 @@ export class AssetPanel {
 		});
 	}
 
-	// Après une affectation, un transfert ou une restitution : l'historique du bien a une nouvelle ligne
+	// Après une affectation, un transfert, une restitution ou une demande de sortie : l'historique du bien a une nouvelle ligne
 	protected onAssignmentsChanged() {
 		const current = this.asset();
 		if (current) this.loadHistory(current.id);
@@ -198,6 +199,7 @@ export class AssetPanel {
 	protected dotClass(action: string) {
 		if (action === 'ASSET_CREATED') return 'dot-create';
 		if (action === 'ACQUISITION_VALIDATED') return 'dot-valid';
+		if (action.startsWith('EXIT_')) return 'dot-exit';
 		if (action === 'ASSET_ASSIGNED' || action === 'ASSET_TRANSFERRED' || action === 'ASSET_RETURNED') return 'dot-assign';
 		return 'dot-update';
 	}

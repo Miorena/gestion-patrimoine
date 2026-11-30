@@ -20,7 +20,8 @@ export interface AssignmentItem {
 export interface AssignmentSummary {
 	quantity: number; // quantité totale du bien
 	assigned: number; // unités actuellement affectées
-	available: number; // unités encore disponibles
+	pending: number; // unités réservées par une demande de sortie en attente
+	available: number; // unités encore disponibles (hors affectées et réservées)
 	items: AssignmentItem[]; // du plus récent au plus ancien
 }
 

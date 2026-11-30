@@ -71,6 +71,16 @@
         type="button"
         role="tab"
         class="tab"
+        [class.active]="tab() === 'exits'"
+        [attr.aria-selected]="tab() === 'exits'"
+        (click)="tab.set('exits')"
+      >
+        Sortie
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
         [class.active]="tab() === 'history'"
         [attr.aria-selected]="tab() === 'history'"
         (click)="tab.set('history')"
@@ -420,6 +430,10 @@
       } @else if (tab() === 'assignments') {
         @if (asset(); as a) {
           <app-asset-assignments [asset]="a" [canManage]="canAssign" (changed)="onAssignmentsChanged()" />
+        }
+      } @else if (tab() === 'exits') {
+        @if (asset(); as a) {
+          <app-asset-exits [asset]="a" [canRequest]="canAssign" (changed)="onAssignmentsChanged()" />
         }
       } @else {
         <!-- ===== Historique en frise chronologique ===== -->

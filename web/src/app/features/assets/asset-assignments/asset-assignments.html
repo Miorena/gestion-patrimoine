@@ -14,6 +14,9 @@
         <div class="asg-stats">
           <div><span class="asg-stat-value">{{ s.quantity }}</span><span class="asg-stat-label">Total</span></div>
           <div><span class="asg-stat-value">{{ s.assigned }}</span><span class="asg-stat-label">Affectées</span></div>
+          @if (s.pending > 0) {
+            <div><span class="asg-stat-value">{{ s.pending }}</span><span class="asg-stat-label">En demande de sortie</span></div>
+          }
           <div><span class="asg-stat-value">{{ s.available }}</span><span class="asg-stat-label">Disponibles</span></div>
         </div>
         <div class="asg-bar" role="img" [attr.aria-label]="s.assigned + ' unités affectées sur ' + s.quantity">

@@ -84,6 +84,8 @@ export class HistoryPage {
 	protected dotClass(action: string) {
 		if (action === 'ASSET_CREATED') return 'dot-create';
 		if (action === 'ACQUISITION_VALIDATED') return 'dot-valid';
+		if (action.startsWith('EXIT_')) return 'dot-exit';
+		if (action === 'ASSET_ASSIGNED' || action === 'ASSET_TRANSFERRED' || action === 'ASSET_RETURNED') return 'dot-assign';
 		return 'dot-update';
 	}
 
