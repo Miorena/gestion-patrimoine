@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, effect } from '@angular/core';
 import { Observable, shareReplay } from 'rxjs';
 import { API_URL } from '../../core/http/api-url';
 import { Asset, AssetPayload } from './models/asset.model';
@@ -7,6 +7,7 @@ import { AssignmentSummary, AssignPayload, GiveBackPayload } from './models/assi
 import { GlobalHistoryEntry, HistoryEntry, HistorySortKey } from './models/history.model';
 import { Lookups } from './models/lookup.model';
 import { Page } from '../../shared/models/page.model';
+import { ReferencesService } from '../settings/references.service';
 
 export interface AssetFilters {
 	page: number;
@@ -29,6 +30,13 @@ export interface HistoryFilters {
 export class AssetsService {
 	private readonly http = inject(HttpClient);
 	private readonly url = `${API_URL}/assets`;
+	private readonly references = inject(ReferencesService);
+	constructor() {
+		effect(() => { this.references.version(); this.resetLookups(); });
+	}
+	private resetLookups() {
+		this.lookups$ = undefined;
+	}
 
 	// Les listes de référence (catégories, états, localisations) changent rarement : chargées une fois, puis réutilisées
 	private lookups$?: Observable<Lookups>;

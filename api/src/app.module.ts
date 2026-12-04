@@ -10,6 +10,7 @@ import { OrganizationModule } from './organization/organization.module';
 import { UsersModule } from './users/users.module';
 import { DocumentsModule } from './documents/documents.module';
 import { GeoModule } from './geo/geo.module';
+import { ReferencesModule } from './references/references.module';
 
 @Module({
 	imports: [
@@ -38,6 +39,7 @@ import { GeoModule } from './geo/geo.module';
 		DocumentsModule,
 		GeoModule,
 		OrganizationModule,
+		ReferencesModule
 	],
 })
 export class AppModule { }

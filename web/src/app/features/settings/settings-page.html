@@ -27,13 +27,25 @@
     >
       Organisation
     </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="tab() === 'references'"
+      [attr.aria-selected]="tab() === 'references'"
+      (click)="tab.set('references')"
+    >
+      References
+    </button>
   </nav>
 
   <div class="settings-body">
     @if (tab() === 'users') {
       <app-users-tab />
-    } @else {
+    } @else if (tab() === 'organization') {
       <app-organization-tab />
+    } @else {
+      <app-references-tab />
     }
   </div>
 </section>

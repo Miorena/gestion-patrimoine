@@ -4,10 +4,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/http-error';
 import { ToastService } from '../../core/toast/toast.service';
+import { RouterLink } from '@angular/router';
 
 @Component({
 	selector: 'app-login',
-	imports: [ReactiveFormsModule],
+	imports: [ReactiveFormsModule, RouterLink],
 	templateUrl: './login.html',
 })
 export class Login {

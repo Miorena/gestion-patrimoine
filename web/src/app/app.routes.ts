@@ -4,6 +4,9 @@ import { ROLE } from './core/auth/auth.models';
 
 export const routes: Routes = [
 	{ path: 'login', loadComponent: () => import('./features/login/login').then((m) => m.Login) },
+	{ path: 'forgot-password', loadComponent: () => import('./features/password/forgot-password').then((m) => m.ForgotPassword) },
+	{ path: 'reset-password', loadComponent: () => import('./features/password/reset-password').then((m) => m.ResetPassword) },
+
 	{
 		// Une seule page : la liste à gauche, le détail / modification / création à droite
 		path: 'assets',

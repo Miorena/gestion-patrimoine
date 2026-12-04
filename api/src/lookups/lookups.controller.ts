@@ -1,11 +1,13 @@
 import { Controller, Get } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { sortByLabel } from '../common/sort';
 import { Category } from './entities/category.entity';
 import { Location } from './entities/location.entity';
 import { State } from './entities/state.entity';
 
-// Données de référence en lecture seule nécessaires au formulaire de bien (le CRUD complet viendra plus tard)
+// Listes de référence en lecture, nécessaires aux formulaires (leur gestion est dans /references).
+// Toutes sont triées par ordre alphabétique pour éviter les mélanges.
 @Controller('lookups')
 export class LookupsController {
   constructor(
@@ -19,10 +21,14 @@ export class LookupsController {
   @Get()
   async findAll() {
     const [categories, states, locations] = await Promise.all([
-      this.categories.find({ order: { label: 'ASC' } }),
-      this.states.find({ order: { id: 'ASC' } }),
-      this.locations.find({ order: { name: 'ASC' } }),
+      this.categories.find(),
+      this.states.find(),
+      this.locations.find(),
     ]);
-    return { categories, states, locations };
+    return {
+      categories: sortByLabel(categories, (item) => item.label),
+      states: sortByLabel(states, (item) => item.label),
+      locations: sortByLabel(locations, (item) => item.name),
+    };
   }
 }

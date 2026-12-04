@@ -1,0 +1,184 @@
+<section class="ref">
+  <p class="muted">
+    Valeurs proposées dans les listes déroulantes de l'application. Elles sont triées automatiquement par ordre alphabétique.
+    Une valeur déjà utilisée par des biens ne peut pas être supprimée.
+  </p>
+
+  <nav class="tabs" aria-label="Référentiels">
+    <button type="button" class="tab" [class.active]="section() === 'categories'" (click)="show('categories')">Catégories</button>
+    <button type="button" class="tab" [class.active]="section() === 'states'" (click)="show('states')">États</button>
+    <button type="button" class="tab" [class.active]="section() === 'locations'" (click)="show('locations')">Localisations</button>
+  </nav>
+
+  @if (error(); as message) {
+    <div class="alert alert-error" role="alert">{{ message }}</div>
+  }
+
+  @if (loading() && !data()) {
+    <p class="muted">Chargement…</p>
+  }
+
+  @if (data(); as d) {
+    <!-- ===== Ligne d'ajout ===== -->
+    <form class="ref-add" (ngSubmit)="add()">
+      <input
+        name="newLabel"
+        [(ngModel)]="newLabel"
+        [placeholder]="section() === 'locations' ? 'Nom de la localisation' : 'Nouvelle valeur'"
+        maxlength="150"
+        aria-label="Nouvelle valeur"
+      />
+      @if (section() === 'categories') {
+        <select name="newFamily" [(ngModel)]="newFamily" aria-label="Famille">
+          @for (family of d.families; track family) {
+            <option [value]="family">{{ family }}</option>
+          }
+        </select>
+      }
+      @if (section() === 'locations') {
+        <select name="newType" [(ngModel)]="newType" aria-label="Type">
+          @for (key of typeKeys; track key) {
+            <option [value]="key">{{ typeLabels[key] }}</option>
+          }
+        </select>
+        <select name="newParent" [(ngModel)]="newParent" aria-label="Situé dans">
+          <option [ngValue]="null">— Premier niveau —</option>
+          @for (location of d.locations; track location.id) {
+            <option [ngValue]="location.id">{{ location.name }}</option>
+          }
+        </select>
+      }
+      <button type="submit" class="btn btn-primary" [disabled]="busy() || !newLabel.trim()">Ajouter</button>
+    </form>
+
+    <!-- ===== Liste ===== -->
+    <ul class="ref-list">
+      @switch (section()) {
+        @case ('categories') {
+          @for (item of d.categories; track item.id) {
+            <li class="ref-row">
+              @if (editingId() === item.id) {
+                <input name="editLabel" [(ngModel)]="editLabel" (keydown.enter)="saveEdit()" (keydown.escape)="cancelEdit()" aria-label="Libellé" />
+                <span class="ref-meta">{{ item.family }}</span>
+                <span class="ref-actions">
+                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="saveEdit()">Enregistrer</button>
+                  <button type="button" class="btn btn-sm" (click)="cancelEdit()">Annuler</button>
+                </span>
+              } @else {
+                <span class="ref-label">{{ item.label }}</span>
+                <span class="ref-meta">{{ item.family }} · {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span>
+                <span class="ref-actions">
+                  <button type="button" class="btn btn-sm" (click)="startEdit(item.id, item.label)">Modifier</button>
+                  <button
+                    type="button"
+                    class="btn btn-sm ref-danger"
+                    [disabled]="item.usage > 0"
+                    [title]="item.usage > 0 ? 'Utilisée par des biens' : 'Supprimer'"
+                    (click)="askDelete('categories', item.id, item.label)"
+                  >Supprimer</button>
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="muted">Aucune catégorie.</li>
+          }
+        }
+        @case ('states') {
+          @for (item of d.states; track item.id) {
+            <li class="ref-row">
+              @if (editingId() === item.id) {
+                <input name="editLabel" [(ngModel)]="editLabel" (keydown.enter)="saveEdit()" (keydown.escape)="cancelEdit()" aria-label="Libellé" />
+                <span class="ref-meta"></span>
+                <span class="ref-actions">
+                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="saveEdit()">Enregistrer</button>
+                  <button type="button" class="btn btn-sm" (click)="cancelEdit()">Annuler</button>
+                </span>
+              } @else {
+                <span class="ref-label">{{ item.label }}</span>
+                <span class="ref-meta">
+                  @if (item.locked) { Utilisé par l'application · }
+                  {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
+                </span>
+                <span class="ref-actions">
+                  @if (item.locked) {
+                    <span class="muted" title="Cet état est utilisé par le fonctionnement de l'application">Verrouillé</span>
+                  } @else {
+                    <button type="button" class="btn btn-sm" (click)="startEdit(item.id, item.label)">Modifier</button>
+                    <button
+                      type="button"
+                      class="btn btn-sm ref-danger"
+                      [disabled]="item.usage > 0"
+                      [title]="item.usage > 0 ? 'Utilisé par des biens' : 'Supprimer'"
+                      (click)="askDelete('states', item.id, item.label)"
+                    >Supprimer</button>
+                  }
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="muted">Aucun état.</li>
+          }
+        }
+        @case ('locations') {
+          @for (item of d.locations; track item.id) {
+            <li class="ref-row">
+              @if (editingId() === item.id) {
+                <input name="editLabel" [(ngModel)]="editLabel" (keydown.enter)="saveEdit()" (keydown.escape)="cancelEdit()" aria-label="Nom" />
+                <span class="ref-edit-extra">
+                  <select name="editType" [(ngModel)]="editType" aria-label="Type">
+                    @for (key of typeKeys; track key) {
+                      <option [value]="key">{{ typeLabels[key] }}</option>
+                    }
+                  </select>
+                  <select name="editParent" [(ngModel)]="editParent" aria-label="Situé dans">
+                    <option [ngValue]="null">— Premier niveau —</option>
+                    @for (parent of parentChoices(item.id); track parent.id) {
+                      <option [ngValue]="parent.id">{{ parent.name }}</option>
+                    }
+                  </select>
+                </span>
+                <span class="ref-actions">
+                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="saveEdit()">Enregistrer</button>
+                  <button type="button" class="btn btn-sm" (click)="cancelEdit()">Annuler</button>
+                </span>
+              } @else {
+                <span class="ref-label">{{ item.name }}</span>
+                <span class="ref-meta">
+                  {{ typeLabels[item.type] ?? item.type }}
+                  @if (item.parentId; as parentId) { · dans {{ locationNames().get(parentId) }} }
+                  · {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
+                </span>
+                <span class="ref-actions">
+                  <button type="button" class="btn btn-sm" (click)="startEdit(item.id, item.name, item.type, item.parentId)">Modifier</button>
+                  <button
+                    type="button"
+                    class="btn btn-sm ref-danger"
+                    [disabled]="item.usage > 0 || item.children > 0"
+                    [title]="item.usage > 0 ? 'Utilisée par des biens' : item.children > 0 ? 'Contient d\'autres localisations' : 'Supprimer'"
+                    (click)="askDelete('locations', item.id, item.name)"
+                  >Supprimer</button>
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="muted">Aucune localisation.</li>
+          }
+        }
+      }
+    </ul>
+  }
+
+  <!-- ===== Confirmation de suppression ===== -->
+  @if (pending(); as target) {
+    <div class="ref-overlay" (click)="cancelDelete()">
+      <div class="ref-confirm" role="alertdialog" aria-modal="true" aria-labelledby="ref-confirm-title" (click)="$event.stopPropagation()">
+        <h3 id="ref-confirm-title">Supprimer cette valeur ?</h3>
+        <p><strong>{{ target.name }}</strong> sera définitivement retirée de la liste.</p>
+        <div class="ref-confirm-actions">
+          <button type="button" class="btn" (click)="cancelDelete()">Annuler</button>
+          <button type="button" class="btn ref-confirm-danger" [disabled]="busy()" (click)="confirmDelete()">Supprimer</button>
+        </div>
+      </div>
+    </div>
+  }
+</section>

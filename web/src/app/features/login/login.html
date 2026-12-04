@@ -72,6 +72,7 @@
       @if (form.controls.password.touched && form.controls.password.invalid) {
         <small class="error">Le mot de passe est obligatoire.</small>
       }
+      <a routerLink="/forgot-password" class="forgot-link">Mot de passe oublié ?</a>
     </div>
 
     <button type="submit" class="btn btn-primary btn-block" [disabled]="loading()">
