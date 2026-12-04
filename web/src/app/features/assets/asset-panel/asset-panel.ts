@@ -3,7 +3,9 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AssetAssignments } from '../asset-assignments/asset-assignments';
+import { AssetDocuments } from '../../documents/asset-documents/asset-documents';
 import { AssetExits } from '../asset-exits/asset-exits';
+import { AssetPosition } from '../../map/asset-position/asset-position';
 import { AssetsService } from '../assets.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { errorMessage } from '../../../core/http/http-error';
@@ -20,7 +22,7 @@ export type PanelMode = 'view' | 'edit' | 'create';
 
 @Component({
 	selector: 'app-asset-panel',
-	imports: [ReactiveFormsModule, DatePipe, DecimalPipe, AssetAssignments, AssetExits],
+	imports: [ReactiveFormsModule, DatePipe, DecimalPipe, AssetAssignments, AssetExits, AssetDocuments, AssetPosition],
 	templateUrl: './asset-panel.html',
 })
 export class AssetPanel {
@@ -47,7 +49,7 @@ export class AssetPanel {
 	protected readonly asset = signal<Asset | null>(null);
 	protected readonly history = signal<HistoryEntry[]>([]);
 	protected readonly family = signal<AssetFamily | null>(null); // famille choisie dans le formulaire
-	protected readonly tab = signal<'info' | 'assignments' | 'exits' | 'history'>('info');
+	protected readonly tab = signal<'info' | 'assignments' | 'exits' | 'documents' | 'map' | 'history'>('info');
 	protected readonly loading = signal(false);
 	protected readonly saving = signal(false);
 	protected readonly busy = signal(false); // validation de l'acquisition en cours

@@ -23,6 +23,13 @@ export const routes: Routes = [
 		loadComponent: () => import('./features/exits/exits-page').then((m) => m.ExitsPage),
 	},
 	{
+		// Carte de tous les biens immobiliers placés
+		path: 'map',
+		canActivate: [authGuard],
+		loadComponent: () => import('./features/map/map-page/map-page').then((m) => m.MapPage),
+	},
+
+	{
 		// Paramètres : utilisateurs et organisation, réservés à l'administrateur
 		path: 'settings',
 		canActivate: [authGuard, roleGuard(ROLE.ADMINISTRATOR)],

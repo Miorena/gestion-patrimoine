@@ -1,0 +1,262 @@
+/* ---------- Repère de carte (dessiné en CSS : une goutte avec un point blanc) ---------- */
+.map-pin span {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 2px;
+  border-radius: 50% 50% 50% 0;
+  background: var(--primary);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transform: rotate(-45deg);
+  position: relative;
+}
+.map-pin span::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* ---------- Page « Carte » : liste à gauche, carte à droite ---------- */
+app-map-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.map-layout {
+  display: grid;
+  grid-template-columns: clamp(280px, 28vw, 380px) minmax(0, 1fr);
+  gap: 1.25rem;
+  flex: 1;
+  min-height: 0;
+}
+.map-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.map-side-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.map-side-head h1 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.map-side-head p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.map-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.map-item:hover {
+  background: var(--surface-alt);
+}
+.map-item.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.map-item .muted {
+  font-size: 0.8rem;
+}
+.map-item-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-canvas {
+  min-height: 420px;
+  height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 0; /* garde la carte sous le menu et les fenêtres */
+}
+@media (max-width: 900px) {
+  .map-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(420px, 1fr);
+    overflow-y: auto;
+  }
+  .map-side {
+    max-height: 280px;
+  }
+}
+
+/* ---------- Onglet « Carte » d'un bien ---------- */
+.geo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 0;
+}
+.geo-bar {
+  flex: none; /* ne jamais écraser la barre de recherche */
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.geo-modes {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+.geo-mode {
+  padding: 0.35rem 0.8rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.geo-mode.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.geo-form {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  min-width: 260px;
+}
+.geo-form > input,
+.geo-field {
+  flex: 1;
+  min-width: 0;
+}
+.geo-field {
+  position: relative; /* la liste de résultats se cale sur ce bloc : même largeur que le champ */
+}
+.geo-field input {
+  width: 100%;
+}
+.geo-top {
+  position: relative;
+  flex: none;
+}
+/* Menu déroulant sous le champ de recherche, posé par-dessus la carte (la carte ne bouge pas) */
+.geo-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1100; /* au-dessus des commandes de la carte (1000) */
+  margin: 4px 0 0;
+  list-style: none;
+  padding: 0;
+  max-height: 260px;
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.geo-results .empty {
+  padding: 0.7rem 0.8rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.geo-results li + li {
+  border-top: 1px solid var(--border);
+}
+.geo-results button {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+.geo-results button:hover {
+  background: var(--primary-soft);
+}
+.geo-hint {
+  margin: 0;
+}
+/* La carte prend toute la hauteur disponible du panneau */
+.geo-map-wrap {
+  position: relative;
+  flex: 1;
+  min-height: clamp(340px, 55vh, 640px);
+}
+.geo-map {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  z-index: 0;
+}
+.geo-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 10px;
+}
+.geo-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.geo-pos {
+  font-size: 0.85rem;
+}
+.geo-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.geo-remove {
+  color: var(--danger);
+}

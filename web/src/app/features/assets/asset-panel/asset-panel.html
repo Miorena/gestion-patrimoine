@@ -81,6 +81,29 @@
         type="button"
         role="tab"
         class="tab"
+        [class.active]="tab() === 'documents'"
+        [attr.aria-selected]="tab() === 'documents'"
+        (click)="tab.set('documents')"
+      >
+        Documents
+      </button>
+      @if (asset()?.realEstate) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [class.active]="tab() === 'map'"
+          [attr.aria-selected]="tab() === 'map'"
+          (click)="tab.set('map')"
+        >
+          Cartographie
+        </button>
+      }
+
+      <button
+        type="button"
+        role="tab"
+        class="tab"
         [class.active]="tab() === 'history'"
         [attr.aria-selected]="tab() === 'history'"
         (click)="tab.set('history')"
@@ -429,11 +452,37 @@
         </form>
       } @else if (tab() === 'assignments') {
         @if (asset(); as a) {
-          <app-asset-assignments [asset]="a" [canManage]="canAssign" (changed)="onAssignmentsChanged()" />
+          <app-asset-assignments
+            [asset]="a"
+            [canManage]="canAssign"
+            (changed)="onAssignmentsChanged()"
+          />
         }
       } @else if (tab() === 'exits') {
         @if (asset(); as a) {
-          <app-asset-exits [asset]="a" [canRequest]="canAssign" (changed)="onAssignmentsChanged()" />
+          <app-asset-exits
+            [asset]="a"
+            [canRequest]="canAssign"
+            (changed)="onAssignmentsChanged()"
+          />
+        }
+      } @else if (tab() === 'documents') {
+        @if (asset(); as a) {
+          <app-asset-documents
+            [asset]="a"
+            [canManage]="canAssign"
+            (changed)="onAssignmentsChanged()"
+          />
+        }
+      } @else if (tab() === 'map') {
+        @if (asset(); as a) {
+          @if (a.realEstate) {
+            <app-asset-position
+              [asset]="a"
+              [canManage]="canAssign"
+              (changed)="onAssignmentsChanged()"
+            />
+          }
         }
       } @else {
         <!-- ===== Historique en frise chronologique ===== -->

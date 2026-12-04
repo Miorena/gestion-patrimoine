@@ -28,6 +28,11 @@ export const HISTORY_ACTIONS: Record<string, string> = {
 	EXIT_VALIDATED: 'Sortie validée',
 	EXIT_REJECTED: 'Sortie refusée',
 	EXIT_CANCELLED: 'Demande annulée',
+	DOCUMENT_ADDED: 'Document ajouté',
+	DOCUMENT_REMOVED: 'Document supprimé',
+	POSITION_SET: 'Position sur la carte',
+	POSITION_REMOVED: 'Retrait de la carte',
+
 };
 
 export const EXIT_REASONS: { value: ExitReason; label: string }[] = [

@@ -1,4 +1,5 @@
 /* Styles globaux : chaque partiel se trouve dans src/styles/ (même ordre qu'avant, donc la cascade est inchangée) */
+@import 'leaflet/dist/leaflet.css';
 @import './styles/base.css';
 @import './styles/layout.css';
 @import './styles/components/card.css';
@@ -16,5 +17,7 @@
 @import './styles/features/assets.css';
 @import './styles/features/assignments.css';
 @import './styles/features/exits.css';
+@import './styles/features/documents.css';
+@import './styles/features/map.css';
 @import './styles/features/history.css';
 @import './styles/features/settings.css';

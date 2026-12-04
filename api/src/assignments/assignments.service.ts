@@ -4,6 +4,7 @@ import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { AssetHistory } from '../assets/entities/asset-history.entity';
 import { Asset } from '../assets/entities/asset.entity';
 import { getReservedQuantities } from '../common/stock';
+import { createVoucher, VoucherPlace } from '../documents/voucher';
 import { State } from '../lookups/entities/state.entity';
 import { Agent } from '../organization/entities/agent.entity';
 import { Service } from '../organization/entities/service.entity';
@@ -90,9 +91,10 @@ export class AssignmentsService {
 				throw new BadRequestException(`Quantité insuffisante : ${available} unité(s) disponible(s).`);
 			}
 
-			await manager.insert(Assignment, {
+			const startDate = await this.today(manager);
+			const inserted = await manager.insert(Assignment, {
 				type: 'affectation',
-				startDate: await this.today(manager),
+				startDate,
 				endDate: null,
 				reason: dto.reason || null,
 				quantity,
@@ -105,6 +107,14 @@ export class AssignmentsService {
 				manager, assetId, userId, 'ASSET_ASSIGNED',
 				`Affecté à ${this.describe(destination)}${this.lotSuffix(asset, quantity)}${this.reasonSuffix(dto.reason)}`,
 			);
+			// Bon d'affectation à faire signer, généré dans la même transaction que le mouvement
+			await createVoucher(manager, {
+				kind: 'bon_affectation',
+				assignmentId: inserted.identifiers[0].id as number,
+				assetId, quantity, date: startDate,
+				to: this.place(destination),
+				reason: dto.reason, userId,
+			});
 		});
 		return this.list(assetId);
 	}
@@ -126,8 +136,9 @@ export class AssignmentsService {
 
 			const today = await this.today(manager);
 			const from = await this.describeRow(manager, source);
+			const fromPlace = await this.placeOfRow(manager, source);
 			await this.closeKeepingRemainder(manager, source, quantity, today, userId);
-			await manager.insert(Assignment, {
+			const inserted = await manager.insert(Assignment, {
 				type: 'transfert',
 				startDate: today,
 				endDate: null,
@@ -142,6 +153,15 @@ export class AssignmentsService {
 				manager, assetId, userId, 'ASSET_TRANSFERRED',
 				`Transféré de ${from} vers ${this.describe(destination)}${this.lotSuffix(asset, quantity)}${this.reasonSuffix(dto.reason)}`,
 			);
+			// Bon de transfert à faire signer (cédant, receveur, responsable)
+			await createVoucher(manager, {
+				kind: 'bon_transfert',
+				assignmentId: inserted.identifiers[0].id as number,
+				assetId, quantity, date: today,
+				from: fromPlace,
+				to: this.place(destination),
+				reason: dto.reason, userId,
+			});
 		});
 		return this.list(assetId);
 	}
@@ -258,6 +278,21 @@ export class AssignmentsService {
 	private describe({ service, agent }: Destination) {
 		const agentText = agent ? `, agent ${agent.firstName} ${agent.lastName}` : '';
 		return `${service.name} (${service.direction.name})${agentText}`;
+	}
+
+	// Lieu tel qu'imprimé sur un bon
+	private place({ service, agent }: Destination): VoucherPlace {
+		return {
+			service: service.name,
+			direction: service.direction.name,
+			agent: agent ? `${agent.firstName} ${agent.lastName}` : null,
+		};
+	}
+
+	private async placeOfRow(manager: EntityManager, row: Assignment): Promise<VoucherPlace> {
+		const service = await manager.findOneOrFail(Service, { where: { id: row.serviceId }, relations: { direction: true } });
+		const agent = row.agentId ? await manager.findOneBy(Agent, { id: row.agentId }) : null;
+		return this.place({ service, agent });
 	}
 
 	private async describeRow(manager: EntityManager, row: Assignment) {

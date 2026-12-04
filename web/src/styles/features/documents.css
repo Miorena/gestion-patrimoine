@@ -1,0 +1,161 @@
+/* ---------- Onglet « Documents » d'un bien ---------- */
+.docs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.docs-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+.docs-drop:hover,
+.docs-drop.dragging {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.docs-problem {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+.docs-selected,
+.docs-list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.docs-selected li,
+.docs-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.docs-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+.docs-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.docs-main .muted {
+  font-size: 0.8rem;
+}
+.docs-type {
+  font-weight: 600;
+}
+.docs-type-bon {
+  color: var(--primary);
+}
+.docs-actions {
+  display: flex;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.docs-delete {
+  color: var(--danger);
+}
+
+/* Visionneuse : fenêtre plein écran au-dessus de la page */
+.docs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.55);
+}
+.docs-viewer {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 100%);
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.docs-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.docs-viewer-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.docs-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+/* Bouton « œil » (icône seule, l'infobulle vient de l'attribut title) */
+.docs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.5rem;
+}
+
+/* Fenêtre de confirmation de suppression */
+.docs-confirm {
+  width: min(420px, 100%);
+  height: auto;
+  align-self: center;
+  padding: 1.25rem 1.4rem;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.docs-confirm h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1.1rem;
+}
+.docs-confirm p {
+  margin: 0 0 1.1rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.docs-confirm-name {
+  color: var(--text);
+  word-break: break-all;
+}
+.docs-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.docs-confirm-danger {
+  color: #fff;
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.docs-confirm-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}

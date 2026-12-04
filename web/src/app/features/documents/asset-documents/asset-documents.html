@@ -1,0 +1,130 @@
+<div class="docs">
+  @if (error(); as message) {
+    <div class="alert alert-error" role="alert">{{ message }}</div>
+  }
+
+  <!-- ===== Ajout (Administrateur et Gestionnaire) ===== -->
+  @if (canManage()) {
+    <section class="docs-add">
+      <label
+        class="docs-drop"
+        [class.dragging]="dragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <input type="file" accept="application/pdf,.pdf" multiple hidden (change)="onPick($event)" />
+        <strong>Ajouter des documents</strong>
+        <span class="muted">Glissez des fichiers ici ou cliquez pour choisir · PDF uniquement · 10 Mo maximum par fichier</span>
+      </label>
+
+      @for (problem of problems(); track problem) {
+        <p class="docs-problem">{{ problem }}</p>
+      }
+
+      @if (selected().length > 0) {
+        <ul class="docs-selected">
+          @for (file of selected(); track file) {
+            <li>
+              <span class="docs-name">{{ file.name }}</span>
+              <span class="muted">{{ formatSize(file.size) }}</span>
+              <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="unselect(file)">Retirer</button>
+            </li>
+          }
+        </ul>
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="upload()">
+          {{ busy() ? 'Envoi…' : selected().length === 1 ? 'Téléverser le fichier' : 'Téléverser les ' + selected().length + ' fichiers' }}
+        </button>
+      }
+    </section>
+  }
+
+  <!-- ===== Liste ===== -->
+  @if (loading()) {
+    <div class="panel-empty">
+      <div class="spinner" role="status" aria-label="Chargement"></div>
+    </div>
+  } @else {
+    <section>
+      <h3 class="section-title">Documents du bien ({{ items().length }})</h3>
+      <ul class="docs-list">
+        @for (item of items(); track item.id) {
+          <li class="docs-row">
+            <div class="docs-main">
+              <strong class="docs-name">{{ item.fileName }}</strong>
+              <span class="muted">
+                <span class="docs-type" [class.docs-type-bon]="item.type !== 'piece'">{{ typeLabels[item.type] }}</span>
+                · {{ formatSize(item.size) }} · {{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ item.uploadedByName }}
+              </span>
+            </div>
+            <div class="docs-actions">
+              <button
+                type="button"
+                class="btn btn-sm docs-icon"
+                title="Voir le document"
+                aria-label="Voir le document"
+                (click)="view(item)"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+              <button type="button" class="btn btn-sm" (click)="download(item)">Télécharger</button>
+              @if (canManage() && item.type === 'piece') {
+                <button type="button" class="btn btn-sm docs-delete" [disabled]="busy()" (click)="askRemove(item)">Supprimer</button>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="empty">Aucun document pour ce bien.</li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- ===== Confirmation de suppression ===== -->
+  @if (pendingDelete(); as target) {
+    <div class="docs-overlay" (click)="cancelRemove()">
+      <div
+        class="docs-confirm"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="docs-confirm-title"
+        (click)="$event.stopPropagation()"
+      >
+        <h3 id="docs-confirm-title">Supprimer ce document ?</h3>
+        <p>
+          <strong class="docs-confirm-name">{{ target.fileName }}</strong> sera définitivement supprimé du bien. Cette action est
+          inscrite dans l'historique.
+        </p>
+        <div class="docs-confirm-actions">
+          <button type="button" class="btn" [disabled]="busy()" (click)="cancelRemove()">Annuler</button>
+          <button type="button" class="btn docs-confirm-danger" [disabled]="busy()" (click)="confirmRemove()">
+            {{ busy() ? 'Suppression…' : 'Supprimer' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ===== Visionneuse ===== -->
+  @if (opened(); as doc) {
+    <div class="docs-overlay" (click)="closeViewer()">
+      <div class="docs-viewer" role="dialog" aria-modal="true" [attr.aria-label]="doc.item.fileName" (click)="$event.stopPropagation()">
+        <header class="docs-viewer-head">
+          <strong class="docs-name">{{ doc.item.fileName }}</strong>
+          <span class="docs-viewer-actions">
+            <button type="button" class="btn btn-sm" (click)="download(doc.item)">Télécharger</button>
+            <button type="button" class="btn btn-sm docs-icon" title="Fermer" aria-label="Fermer" (click)="closeViewer()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </span>
+        </header>
+        <iframe class="docs-frame" [src]="doc.safeUrl" [title]="doc.item.fileName"></iframe>
+      </div>
+    </div>
+  }
+</div>

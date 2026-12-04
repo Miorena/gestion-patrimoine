@@ -1,0 +1,53 @@
+<div class="map-layout">
+  <!-- ===== Liste des biens placés (gauche) ===== -->
+  <aside class="map-side">
+    <header class="map-side-head">
+      <h1>Carte du patrimoine</h1>
+      <p class="muted">
+        @if (loading()) {
+          Chargement…
+        } @else {
+          {{ assets().length }} bien(s) immobilier(s) placé(s)
+        }
+      </p>
+      <input
+        type="search"
+        placeholder="Filtrer par nom, code ou adresse…"
+        aria-label="Filtrer la liste"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </header>
+
+    @if (error(); as message) {
+      <div class="alert alert-error" role="alert">{{ message }}</div>
+    }
+
+    <ul class="map-list">
+      @for (asset of filtered(); track asset.assetId) {
+        <li>
+          <button type="button" class="map-item" [class.active]="selectedId() === asset.assetId" (click)="select(asset)">
+            <strong>{{ asset.designation }}</strong>
+            <span class="muted">{{ asset.code }} · {{ kindLabel(asset) }}</span>
+            @if (asset.address) {
+              <span class="muted map-item-address">{{ asset.address }}</span>
+            }
+          </button>
+        </li>
+      } @empty {
+        @if (!loading()) {
+          <li class="empty">
+            @if (assets().length === 0) {
+              Aucun bien n'est encore placé. Ouvrez la fiche d'un terrain, d'un bâtiment ou d'un entrepôt, onglet « Carte ».
+            } @else {
+              Aucun bien ne correspond au filtre.
+            }
+          </li>
+        }
+      }
+    </ul>
+  </aside>
+
+  <!-- ===== Carte (droite) ===== -->
+  <div #map class="map-canvas" aria-label="Carte de tous les biens immobiliers"></div>
+</div>

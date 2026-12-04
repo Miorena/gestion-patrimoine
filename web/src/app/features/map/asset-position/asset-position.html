@@ -1,0 +1,78 @@
+<div class="geo">
+  @if (error(); as message) {
+    <div class="alert alert-error" role="alert">{{ message }}</div>
+  }
+
+  @if (canManage()) {
+    <!-- Barre de recherche + liste de résultats qui s'ouvre juste en dessous, par-dessus la carte -->
+    <div class="geo-top">
+    <div class="geo-bar">
+      <div class="geo-modes" role="tablist" aria-label="Méthode de localisation">
+        <button type="button" role="tab" class="geo-mode" [class.active]="mode() === 'search'" [attr.aria-selected]="mode() === 'search'" (click)="mode.set('search')">
+          Lieu
+        </button>
+        <button type="button" role="tab" class="geo-mode" [class.active]="mode() === 'coordinates'" [attr.aria-selected]="mode() === 'coordinates'" (click)="mode.set('coordinates')">
+          Coordonnées
+        </button>
+      </div>
+
+      @if (mode() === 'search') {
+        <!-- La recherche part au clic sur « Rechercher » (la touche Entrée fait la même chose) -->
+        <div class="geo-form">
+          <!-- Le champ et sa liste de résultats sont dans le même bloc : la liste a exactement la largeur du champ -->
+          <div class="geo-field">
+            <input #q type="search" placeholder="Rechercher un lieu : parc, restaurant, rue, quartier…" aria-label="Lieu à rechercher" (keydown.enter)="search(q.value)" (keydown.escape)="results.set(null)" />
+            @if (results(); as list) {
+              <ul class="geo-results" role="listbox" aria-label="Résultats de la recherche">
+                @for (place of list; track place.name) {
+                  <li><button type="button" role="option" (click)="pick(place)">{{ place.name }}</button></li>
+                } @empty {
+                  <li class="empty">Aucun lieu trouvé. Essayez un autre nom.</li>
+                }
+              </ul>
+            }
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="searching()" (click)="search(q.value)">{{ searching() ? 'Recherche…' : 'Rechercher' }}</button>
+        </div>
+      } @else {
+        <div class="geo-form">
+          <input #lat inputmode="decimal" placeholder="Latitude, ex. -18.8792" aria-label="Latitude" [value]="draft()?.latitude ?? ''" (keydown.enter)="onCoordinates(lat.value, lng.value)" />
+          <input #lng inputmode="decimal" placeholder="Longitude, ex. 47.5079" aria-label="Longitude" [value]="draft()?.longitude ?? ''" (keydown.enter)="onCoordinates(lat.value, lng.value)" />
+          <button type="button" class="btn btn-primary btn-sm" (click)="onCoordinates(lat.value, lng.value)">Placer</button>
+        </div>
+      }
+    </div>
+
+    </div>
+  } @else if (!saved()) {
+    <p class="geo-hint muted">Ce bien n'a pas encore été placé sur la carte.</p>
+  }
+
+  <div class="geo-map-wrap">
+    <div #map class="geo-map" aria-label="Carte de l'emplacement du bien"></div>
+    @if (loading()) {
+      <div class="geo-loading"><div class="spinner" role="status" aria-label="Chargement"></div></div>
+    }
+  </div>
+
+  <div class="geo-foot">
+    <span class="muted geo-pos">
+      @if (draftText(); as text) {
+        Position : {{ text }}
+      } @else if (canManage()) {
+        Cliquez sur la carte pour placer le bien.
+      }
+    </span>
+    @if (canManage()) {
+      <div class="geo-actions">
+        @if (saved()) {
+          <button type="button" class="btn btn-sm geo-remove" [disabled]="busy()" (click)="remove()">Retirer de la carte</button>
+        }
+        <button type="button" class="btn btn-sm" [disabled]="!dirty() || busy()" (click)="cancel()">Annuler</button>
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="!dirty() || busy()" (click)="save()">
+          {{ busy() ? 'Enregistrement…' : 'Enregistrer' }}
+        </button>
+      </div>
+    }
+  </div>
+</div>
