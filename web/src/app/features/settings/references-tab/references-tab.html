@@ -1,14 +1,28 @@
 <section class="ref">
   <p class="muted">
-    Valeurs proposées dans les listes déroulantes de l'application. Elles sont triées automatiquement par ordre alphabétique.
+    Valeurs proposées dans les listes déroulantes de l'application, triées automatiquement par ordre alphabétique.
     Une valeur déjà utilisée par des biens ne peut pas être supprimée.
   </p>
 
-  <nav class="tabs" aria-label="Référentiels">
-    <button type="button" class="tab" [class.active]="section() === 'categories'" (click)="show('categories')">Catégories</button>
-    <button type="button" class="tab" [class.active]="section() === 'states'" (click)="show('states')">États</button>
-    <button type="button" class="tab" [class.active]="section() === 'locations'" (click)="show('locations')">Localisations</button>
+  <nav class="tabs ref-tabs" role="tablist" aria-label="Référentiels">
+    <button type="button" role="tab" class="tab" [class.active]="section() === 'categories'" [attr.aria-selected]="section() === 'categories'" (click)="show('categories')">
+      Catégories @if (data(); as d) { <span class="ref-count">{{ d.categories.length }}</span> }
+    </button>
+    <button type="button" role="tab" class="tab" [class.active]="section() === 'states'" [attr.aria-selected]="section() === 'states'" (click)="show('states')">
+      États @if (data(); as d) { <span class="ref-count">{{ d.states.length }}</span> }
+    </button>
+    <button type="button" role="tab" class="tab" [class.active]="section() === 'locations'" [attr.aria-selected]="section() === 'locations'" (click)="show('locations')">
+      Localisations @if (data(); as d) { <span class="ref-count">{{ d.locations.length }}</span> }
+    </button>
   </nav>
+
+  <div class="ref-toolbar">
+    <p class="muted">{{ count() }} valeur(s)</p>
+    <button type="button" class="btn btn-primary" [disabled]="!data()" (click)="openAdd()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      {{ meta[section()].add }}
+    </button>
+  </div>
 
   @if (error(); as message) {
     <div class="alert alert-error" role="alert">{{ message }}</div>
@@ -19,164 +33,149 @@
   }
 
   @if (data(); as d) {
-    <!-- ===== Ligne d'ajout ===== -->
-    <form class="ref-add" (ngSubmit)="add()">
-      <input
-        name="newLabel"
-        [(ngModel)]="newLabel"
-        [placeholder]="section() === 'locations' ? 'Nom de la localisation' : 'Nouvelle valeur'"
-        maxlength="150"
-        aria-label="Nouvelle valeur"
-      />
-      @if (section() === 'categories') {
-        <select name="newFamily" [(ngModel)]="newFamily" aria-label="Famille">
-          @for (family of d.families; track family) {
-            <option [value]="family">{{ family }}</option>
-          }
-        </select>
-      }
-      @if (section() === 'locations') {
-        <select name="newType" [(ngModel)]="newType" aria-label="Type">
-          @for (key of typeKeys; track key) {
-            <option [value]="key">{{ typeLabels[key] }}</option>
-          }
-        </select>
-        <select name="newParent" [(ngModel)]="newParent" aria-label="Situé dans">
-          <option [ngValue]="null">— Premier niveau —</option>
-          @for (location of d.locations; track location.id) {
-            <option [ngValue]="location.id">{{ location.name }}</option>
-          }
-        </select>
-      }
-      <button type="submit" class="btn btn-primary" [disabled]="busy() || !newLabel.trim()">Ajouter</button>
-    </form>
-
-    <!-- ===== Liste ===== -->
     <ul class="ref-list">
       @switch (section()) {
         @case ('categories') {
           @for (item of d.categories; track item.id) {
             <li class="ref-row">
-              @if (editingId() === item.id) {
-                <input name="editLabel" [(ngModel)]="editLabel" (keydown.enter)="saveEdit()" (keydown.escape)="cancelEdit()" aria-label="Libellé" />
-                <span class="ref-meta">{{ item.family }}</span>
-                <span class="ref-actions">
-                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="saveEdit()">Enregistrer</button>
-                  <button type="button" class="btn btn-sm" (click)="cancelEdit()">Annuler</button>
-                </span>
-              } @else {
-                <span class="ref-label">{{ item.label }}</span>
-                <span class="ref-meta">{{ item.family }} · {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span>
-                <span class="ref-actions">
-                  <button type="button" class="btn btn-sm" (click)="startEdit(item.id, item.label)">Modifier</button>
-                  <button
-                    type="button"
-                    class="btn btn-sm ref-danger"
-                    [disabled]="item.usage > 0"
-                    [title]="item.usage > 0 ? 'Utilisée par des biens' : 'Supprimer'"
-                    (click)="askDelete('categories', item.id, item.label)"
-                  >Supprimer</button>
-                </span>
-              }
+              <span class="ref-label">{{ item.label }}</span>
+              <span class="ref-meta"><span class="ref-chip">{{ familyLabel(item.family) }}</span> {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span>
+              <span class="ref-actions">
+                <button type="button" class="icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + item.label" (click)="openEdit(item.id)">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="icon-btn icon-danger" [disabled]="item.usage > 0" [title]="item.usage > 0 ? 'Utilisée par des biens : suppression impossible' : 'Supprimer'" [attr.aria-label]="'Supprimer ' + item.label" (click)="askDelete('categories', item.id, item.label)">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </span>
             </li>
           } @empty {
-            <li class="muted">Aucune catégorie.</li>
+            <li class="ref-empty">{{ meta.categories.empty }}</li>
           }
         }
         @case ('states') {
           @for (item of d.states; track item.id) {
             <li class="ref-row">
-              @if (editingId() === item.id) {
-                <input name="editLabel" [(ngModel)]="editLabel" (keydown.enter)="saveEdit()" (keydown.escape)="cancelEdit()" aria-label="Libellé" />
-                <span class="ref-meta"></span>
-                <span class="ref-actions">
-                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="saveEdit()">Enregistrer</button>
-                  <button type="button" class="btn btn-sm" (click)="cancelEdit()">Annuler</button>
-                </span>
-              } @else {
-                <span class="ref-label">{{ item.label }}</span>
-                <span class="ref-meta">
-                  @if (item.locked) { Utilisé par l'application · }
-                  {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
-                </span>
-                <span class="ref-actions">
-                  @if (item.locked) {
-                    <span class="muted" title="Cet état est utilisé par le fonctionnement de l'application">Verrouillé</span>
-                  } @else {
-                    <button type="button" class="btn btn-sm" (click)="startEdit(item.id, item.label)">Modifier</button>
-                    <button
-                      type="button"
-                      class="btn btn-sm ref-danger"
-                      [disabled]="item.usage > 0"
-                      [title]="item.usage > 0 ? 'Utilisé par des biens' : 'Supprimer'"
-                      (click)="askDelete('states', item.id, item.label)"
-                    >Supprimer</button>
-                  }
-                </span>
-              }
+              <span class="ref-label">{{ item.label }}</span>
+              <span class="ref-meta">
+                @if (item.locked) { <span class="ref-chip ref-chip-lock">Système</span> }
+                {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
+              </span>
+              <span class="ref-actions">
+                @if (item.locked) {
+                  <span class="muted ref-locked" title="Cet état est utilisé par le fonctionnement de l'application : il ne peut être ni renommé ni supprimé.">Verrouillé</span>
+                } @else {
+                  <button type="button" class="icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + item.label" (click)="openEdit(item.id)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button type="button" class="icon-btn icon-danger" [disabled]="item.usage > 0" [title]="item.usage > 0 ? 'Utilisé par des biens : suppression impossible' : 'Supprimer'" [attr.aria-label]="'Supprimer ' + item.label" (click)="askDelete('states', item.id, item.label)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button>
+                }
+              </span>
             </li>
           } @empty {
-            <li class="muted">Aucun état.</li>
+            <li class="ref-empty">{{ meta.states.empty }}</li>
           }
         }
         @case ('locations') {
-          @for (item of d.locations; track item.id) {
+          @for (item of locationRows(); track item.id) {
             <li class="ref-row">
-              @if (editingId() === item.id) {
-                <input name="editLabel" [(ngModel)]="editLabel" (keydown.enter)="saveEdit()" (keydown.escape)="cancelEdit()" aria-label="Nom" />
-                <span class="ref-edit-extra">
-                  <select name="editType" [(ngModel)]="editType" aria-label="Type">
-                    @for (key of typeKeys; track key) {
-                      <option [value]="key">{{ typeLabels[key] }}</option>
-                    }
-                  </select>
-                  <select name="editParent" [(ngModel)]="editParent" aria-label="Situé dans">
-                    <option [ngValue]="null">— Premier niveau —</option>
-                    @for (parent of parentChoices(item.id); track parent.id) {
-                      <option [ngValue]="parent.id">{{ parent.name }}</option>
-                    }
-                  </select>
-                </span>
-                <span class="ref-actions">
-                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="saveEdit()">Enregistrer</button>
-                  <button type="button" class="btn btn-sm" (click)="cancelEdit()">Annuler</button>
-                </span>
-              } @else {
-                <span class="ref-label">{{ item.name }}</span>
-                <span class="ref-meta">
-                  {{ typeLabels[item.type] ?? item.type }}
-                  @if (item.parentId; as parentId) { · dans {{ locationNames().get(parentId) }} }
-                  · {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
-                </span>
-                <span class="ref-actions">
-                  <button type="button" class="btn btn-sm" (click)="startEdit(item.id, item.name, item.type, item.parentId)">Modifier</button>
-                  <button
-                    type="button"
-                    class="btn btn-sm ref-danger"
-                    [disabled]="item.usage > 0 || item.children > 0"
-                    [title]="item.usage > 0 ? 'Utilisée par des biens' : item.children > 0 ? 'Contient d\'autres localisations' : 'Supprimer'"
-                    (click)="askDelete('locations', item.id, item.name)"
-                  >Supprimer</button>
-                </span>
-              }
+              <span class="ref-label" [style.padding-left.rem]="item.depth * 1.4">
+                @if (item.depth > 0) { <span class="ref-branch" aria-hidden="true">└</span> }
+                {{ item.name }}
+              </span>
+              <span class="ref-meta"><span class="ref-chip">{{ typeLabels[item.type] ?? item.type }}</span> {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span>
+              <span class="ref-actions">
+                <button type="button" class="icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + item.name" (click)="openEdit(item.id)">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="icon-btn icon-danger" [disabled]="item.usage > 0 || item.children > 0" [title]="item.usage > 0 ? 'Utilisée par des biens : suppression impossible' : item.children > 0 ? 'Contient d\'autres localisations : suppression impossible' : 'Supprimer'" [attr.aria-label]="'Supprimer ' + item.name" (click)="askDelete('locations', item.id, item.name)">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </span>
             </li>
           } @empty {
-            <li class="muted">Aucune localisation.</li>
+            <li class="ref-empty">{{ meta.locations.empty }}</li>
           }
         }
       }
     </ul>
   }
 
+  <!-- ===== Fenêtre d'ajout / de modification ===== -->
+  @if (dialog(); as current) {
+    <div class="dlg-overlay" (click)="closeDialog()">
+      <form class="dlg" role="dialog" aria-modal="true" aria-labelledby="ref-dlg-title" (ngSubmit)="save()" (click)="$event.stopPropagation()" novalidate>
+        <h3 id="ref-dlg-title">{{ current.mode === 'add' ? meta[section()].addTitle : meta[section()].editTitle }}</h3>
+
+        @if (dialogError(); as message) {
+          <div class="alert alert-error" role="alert">{{ message }}</div>
+        }
+
+        <div class="field">
+          <label for="ref-label">{{ meta[section()].label }} <span class="req">*</span></label>
+          <input id="ref-label" name="fLabel" [(ngModel)]="fLabel" maxlength="150" autocomplete="off" autofocus />
+          @if (submitted() && !fLabel.trim()) {
+            <small class="error">Ce champ est obligatoire.</small>
+          }
+        </div>
+
+        @if (section() === 'categories') {
+          <div class="field">
+            <label for="ref-family">Famille</label>
+            <select id="ref-family" name="fFamily" [(ngModel)]="fFamily" [disabled]="current.mode === 'edit'">
+              @for (family of data()?.families ?? []; track family) {
+                <option [value]="family">{{ familyLabel(family) }}</option>
+              }
+            </select>
+            <small class="dlg-hint">
+              {{ current.mode === 'edit' ? 'La famille ne peut pas être modifiée : elle détermine les champs de la fiche du bien.' : 'Elle détermine les champs de la fiche du bien.' }}
+            </small>
+          </div>
+        }
+
+        @if (section() === 'locations') {
+          <div class="dlg-grid">
+            <div class="field">
+              <label for="ref-type">Type</label>
+              <select id="ref-type" name="fType" [(ngModel)]="fType">
+                @for (key of typeKeys; track key) {
+                  <option [value]="key">{{ typeLabels[key] }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="ref-parent">Situé dans</label>
+              <select id="ref-parent" name="fParent" [(ngModel)]="fParent">
+                <option [ngValue]="null">— Premier niveau —</option>
+                @for (parent of parentChoices(); track parent.id) {
+                  <option [ngValue]="parent.id">{{ indent(parent.depth) }}{{ parent.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        }
+
+        <div class="dlg-actions">
+          <button type="button" class="btn" [disabled]="busy()" (click)="closeDialog()">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">
+            {{ busy() ? 'Enregistrement…' : current.mode === 'add' ? 'Ajouter' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+
   <!-- ===== Confirmation de suppression ===== -->
   @if (pending(); as target) {
-    <div class="ref-overlay" (click)="cancelDelete()">
-      <div class="ref-confirm" role="alertdialog" aria-modal="true" aria-labelledby="ref-confirm-title" (click)="$event.stopPropagation()">
+    <div class="dlg-overlay" (click)="cancelDelete()">
+      <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="ref-confirm-title" (click)="$event.stopPropagation()">
         <h3 id="ref-confirm-title">Supprimer cette valeur ?</h3>
-        <p><strong>{{ target.name }}</strong> sera définitivement retirée de la liste.</p>
-        <div class="ref-confirm-actions">
+        <p class="dlg-text"><strong>{{ target.name }}</strong> sera définitivement retirée de la liste.</p>
+        <div class="dlg-actions">
           <button type="button" class="btn" (click)="cancelDelete()">Annuler</button>
-          <button type="button" class="btn ref-confirm-danger" [disabled]="busy()" (click)="confirmDelete()">Supprimer</button>
+          <button type="button" class="btn dlg-danger" [disabled]="busy()" (click)="confirmDelete()">Supprimer</button>
         </div>
       </div>
     </div>

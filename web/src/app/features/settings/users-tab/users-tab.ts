@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -23,7 +23,14 @@ export class UsersTab {
 	protected readonly error = signal<string | null>(null);
 	protected readonly creating = signal(false); // le formulaire d'ajout est ouvert
 	protected readonly saving = signal(false);
-	protected readonly showPassword = signal(false);
+
+	// Modification du nom et de l'adresse e-mail d'un utilisateur (fenêtre)
+	protected readonly editing = signal<UserRow | null>(null);
+	protected readonly editError = signal<string | null>(null);
+	protected readonly editForm = new FormGroup({
+		name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
+		email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
+	});
 
 	// Un administrateur ne peut pas changer son propre rôle (l'API le refuse aussi)
 	protected readonly currentUserId = computed(() => this.auth.user()?.id ?? null);
@@ -38,17 +45,18 @@ export class UsersTab {
 		roleId: new FormControl<number | null>(null, { validators: [Validators.required] }),
 	});
 
+	// Échap ferme la fenêtre de modification
+	@HostListener('document:keydown.escape')
+	protected onEscape() {
+		this.editing.set(null);
+	}
+
 	constructor() {
 		this.load();
 	}
 
-	protected toogleShowPassword() {
-		this.showPassword.update((visible) => !visible);
-	}
-
 	protected openForm() {
 		this.form.reset();
-		this.showPassword.set(false); // le mot de passe repart masqué à chaque ouverture
 		this.creating.set(true);
 	}
 
@@ -73,6 +81,40 @@ export class UsersTab {
 			error: (error) => {
 				this.saving.set(false);
 				this.toast.error(errorMessage(error));
+			},
+		});
+	}
+
+	protected openEdit(user: UserRow) {
+		this.editForm.reset({ name: user.name, email: user.email });
+		this.editError.set(null);
+		this.editing.set(user);
+	}
+
+	protected closeEdit() {
+		this.editing.set(null);
+	}
+
+	protected saveEdit() {
+		const user = this.editing();
+		if (!user) return;
+		if (this.editForm.invalid) {
+			this.editForm.markAllAsTouched();
+			return;
+		}
+		const { name, email } = this.editForm.getRawValue();
+		this.saving.set(true);
+		this.editError.set(null);
+		this.usersService.update(user.id, { name, email }).subscribe({
+			next: (updated) => {
+				this.saving.set(false);
+				this.editing.set(null);
+				this.users.update((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+				this.toast.success('Utilisateur mis à jour.');
+			},
+			error: (error) => {
+				this.saving.set(false);
+				this.editError.set(errorMessage(error)); // ex. adresse déjà utilisée : affiché dans la fenêtre
 			},
 		});
 	}

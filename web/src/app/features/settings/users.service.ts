@@ -20,7 +20,7 @@ export class UsersService {
 		return this.http.post<UserRow>(this.url, payload);
 	}
 
-	update(id: number, payload: Partial<Pick<UserPayload, 'name' | 'roleId' | 'password'>>) {
+	update(id: number, payload: Partial<Pick<UserPayload, 'name' | 'email' | 'roleId' | 'password'>>) {
 		return this.http.patch<UserRow>(`${this.url}/${id}`, payload);
 	}
 }

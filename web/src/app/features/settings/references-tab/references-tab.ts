@@ -1,12 +1,18 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { errorMessage } from '../../../core/http/http-error';
 import { ToastService } from '../../../core/toast/toast.service';
-import { LOCATION_TYPE_LABELS, References } from '../references.models';
+import { LOCATION_TYPE_LABELS, LocationRef, References } from '../references.models';
 import { ReferencesService } from '../references.service';
 
 type Section = 'categories' | 'states' | 'locations';
+
+// Fenêtre d'ajout ou de modification ouverte
+interface DialogState {
+	mode: 'add' | 'edit';
+	id: number | null;
+}
 
 // Élément en cours de suppression (fenêtre de confirmation)
 interface PendingDelete {
@@ -14,6 +20,20 @@ interface PendingDelete {
 	id: number;
 	name: string;
 }
+
+// Localisation avec son niveau de profondeur (pour l'affichage en arborescence)
+interface LocationRow extends LocationRef {
+	depth: number;
+}
+
+const FAMILY_LABELS: Record<string, string> = { equipement: 'Équipement', immobilier: 'Immobilier' };
+
+// Textes propres à chaque référentiel
+const META = {
+	categories: { add: 'Ajouter une catégorie', addTitle: 'Nouvelle catégorie', editTitle: 'Modifier la catégorie', empty: 'Aucune catégorie.', label: 'Libellé' },
+	states: { add: 'Ajouter un état', addTitle: 'Nouvel état', editTitle: 'Modifier l\'état', empty: 'Aucun état.', label: 'Libellé' },
+	locations: { add: 'Ajouter une localisation', addTitle: 'Nouvelle localisation', editTitle: 'Modifier la localisation', empty: 'Aucune localisation.', label: 'Nom' },
+} as const;
 
 @Component({
 	selector: 'app-references-tab',
@@ -24,6 +44,7 @@ export class ReferencesTab implements OnInit {
 	private readonly api = inject(ReferencesService);
 	private readonly toast = inject(ToastService);
 
+	protected readonly meta = META;
 	protected readonly typeLabels = LOCATION_TYPE_LABELS;
 	protected readonly typeKeys = Object.keys(LOCATION_TYPE_LABELS);
 
@@ -34,25 +55,69 @@ export class ReferencesTab implements OnInit {
 	protected readonly error = signal<string | null>(null);
 	protected readonly pending = signal<PendingDelete | null>(null);
 
-	// Formulaire d'ajout (une seule ligne, adaptée à la section affichée)
-	protected newLabel = '';
-	protected newFamily = '';
-	protected newType = 'site';
-	protected newParent: number | null = null;
+	// Fenêtre d'ajout / modification et ses champs
+	protected readonly dialog = signal<DialogState | null>(null);
+	protected readonly dialogError = signal<string | null>(null);
+	protected readonly submitted = signal(false);
+	protected fLabel = '';
+	protected fFamily = '';
+	protected fType = 'site';
+	protected fParent: number | null = null;
 
-	// Ligne en cours de modification
-	protected readonly editingId = signal<number | null>(null);
-	protected editLabel = '';
-	protected editType = 'site';
-	protected editParent: number | null = null;
+	// Localisations rangées en arborescence : chaque parent est suivi de ses enfants (déjà triés par le serveur)
+	protected readonly locationRows = computed<LocationRow[]>(() => {
+		const all = this.data()?.locations ?? [];
+		const children = new Map<number | null, LocationRef[]>();
+		for (const location of all) {
+			const key = location.parentId ?? null;
+			children.set(key, [...(children.get(key) ?? []), location]);
+		}
+		const rows: LocationRow[] = [];
+		const walk = (parentId: number | null, depth: number) => {
+			for (const location of children.get(parentId) ?? []) {
+				rows.push({ ...location, depth });
+				walk(location.id, depth + 1);
+			}
+		};
+		walk(null, 0);
+		return rows;
+	});
 
-	// Nom du parent affiché dans la liste des localisations
-	protected readonly locationNames = computed(
-		() => new Map((this.data()?.locations ?? []).map((location) => [location.id, location.name])),
-	);
+	// Parents proposés : toutes les localisations, sauf celle qu'on modifie et ses descendants (pas de boucle)
+	protected readonly parentChoices = computed<LocationRow[]>(() => {
+		const current = this.dialog();
+		const rows = this.locationRows();
+		if (!current || current.mode !== 'edit' || current.id === null) return rows;
+		const excluded = new Set<number>([current.id]);
+		for (const row of rows) {
+			if (row.parentId !== null && excluded.has(row.parentId)) excluded.add(row.id);
+		}
+		return rows.filter((row) => !excluded.has(row.id));
+	});
+
+	protected readonly count = computed(() => {
+		const d = this.data();
+		if (!d) return 0;
+		return this.section() === 'categories' ? d.categories.length : this.section() === 'states' ? d.states.length : d.locations.length;
+	});
 
 	ngOnInit() {
 		this.load();
+	}
+
+	@HostListener('document:keydown.escape')
+	protected onEscape() {
+		this.dialog.set(null);
+		this.pending.set(null);
+	}
+
+	// Retrait (espaces insécables) pour montrer le niveau dans la liste « Situé dans »
+	protected indent(depth: number) {
+		return '\u00A0\u00A0'.repeat(depth);
+	}
+
+	protected familyLabel(family: string) {
+		return FAMILY_LABELS[family] ?? family.charAt(0).toUpperCase() + family.slice(1);
 	}
 
 	private load() {
@@ -60,7 +125,6 @@ export class ReferencesTab implements OnInit {
 		this.api.list().subscribe({
 			next: (data) => {
 				this.data.set(data);
-				if (!this.newFamily) this.newFamily = data.families[0] ?? '';
 				this.loading.set(false);
 			},
 			error: (error) => {
@@ -73,78 +137,87 @@ export class ReferencesTab implements OnInit {
 	protected show(section: Section) {
 		this.section.set(section);
 		this.error.set(null);
-		this.cancelEdit();
-		this.newLabel = '';
+		this.dialog.set(null);
 	}
 
-	// Exécute une modification, puis recharge les listes (déjà triées par le serveur)
-	private run(action: Observable<unknown>, success: string, done?: () => void) {
+	// ----- Fenêtre d'ajout / de modification -----
+	protected openAdd() {
+		this.fLabel = '';
+		this.fFamily = this.data()?.families[0] ?? '';
+		this.fType = 'site';
+		this.fParent = null;
+		this.openDialog({ mode: 'add', id: null });
+	}
+
+	protected openEdit(id: number) {
+		const d = this.data();
+		if (!d) return;
+		if (this.section() === 'categories') {
+			const item = d.categories.find((c) => c.id === id);
+			if (!item) return;
+			this.fLabel = item.label;
+			this.fFamily = item.family;
+		} else if (this.section() === 'states') {
+			const item = d.states.find((s) => s.id === id);
+			if (!item) return;
+			this.fLabel = item.label;
+		} else {
+			const item = d.locations.find((l) => l.id === id);
+			if (!item) return;
+			this.fLabel = item.name;
+			this.fType = item.type;
+			this.fParent = item.parentId;
+		}
+		this.openDialog({ mode: 'edit', id });
+	}
+
+	private openDialog(state: DialogState) {
+		this.dialogError.set(null);
+		this.submitted.set(false);
+		this.dialog.set(state);
+	}
+
+	protected closeDialog() {
+		this.dialog.set(null);
+	}
+
+	protected save() {
+		const current = this.dialog();
+		if (!current) return;
+		this.submitted.set(true);
+		const label = this.fLabel.trim();
+		if (!label) return;
+
+		const id = current.id;
+		const adding = current.mode === 'add';
+		let action: Observable<unknown>;
+		switch (this.section()) {
+			case 'categories':
+				action = adding ? this.api.createCategory(label, this.fFamily) : this.api.updateCategory(id as number, label);
+				break;
+			case 'states':
+				action = adding ? this.api.createState(label) : this.api.updateState(id as number, label);
+				break;
+			default: {
+				const body = { name: label, type: this.fType, parentId: this.fParent };
+				action = adding ? this.api.createLocation(body) : this.api.updateLocation(id as number, body);
+			}
+		}
 		this.busy.set(true);
-		this.error.set(null);
+		this.dialogError.set(null);
 		action.subscribe({
 			next: () => {
 				this.busy.set(false);
-				this.toast.success(success);
+				this.dialog.set(null);
+				this.toast.success(adding ? 'Valeur ajoutée.' : 'Valeur modifiée.');
 				this.api.notifyChanged();
-				done?.();
 				this.load();
 			},
 			error: (error) => {
 				this.busy.set(false);
-				this.error.set(errorMessage(error));
+				this.dialogError.set(errorMessage(error)); // affiché dans la fenêtre : doublon, hiérarchie invalide...
 			},
 		});
-	}
-
-	// ----- Ajout -----
-	protected add() {
-		const label = this.newLabel.trim();
-		if (!label) return;
-		const reset = () => (this.newLabel = '');
-		switch (this.section()) {
-			case 'categories':
-				return this.run(this.api.createCategory(label, this.newFamily), 'Catégorie ajoutée.', reset);
-			case 'states':
-				return this.run(this.api.createState(label), 'État ajouté.', reset);
-			case 'locations':
-				return this.run(
-					this.api.createLocation({ name: label, type: this.newType, parentId: this.newParent }),
-					'Localisation ajoutée.',
-					reset,
-				);
-		}
-	}
-
-	// ----- Modification -----
-	protected startEdit(id: number, label: string, type = 'site', parentId: number | null = null) {
-		this.editingId.set(id);
-		this.editLabel = label;
-		this.editType = type;
-		this.editParent = parentId;
-		this.error.set(null);
-	}
-
-	protected cancelEdit() {
-		this.editingId.set(null);
-	}
-
-	protected saveEdit() {
-		const id = this.editingId();
-		const label = this.editLabel.trim();
-		if (id === null || !label) return;
-		const done = () => this.cancelEdit();
-		switch (this.section()) {
-			case 'categories':
-				return this.run(this.api.updateCategory(id, label), 'Catégorie modifiée.', done);
-			case 'states':
-				return this.run(this.api.updateState(id, label), 'État modifié.', done);
-			case 'locations':
-				return this.run(
-					this.api.updateLocation(id, { name: label, type: this.editType, parentId: this.editParent }),
-					'Localisation modifiée.',
-					done,
-				);
-		}
 	}
 
 	// ----- Suppression avec confirmation -----
@@ -166,11 +239,19 @@ export class ReferencesTab implements OnInit {
 					? this.api.removeState(target.id)
 					: this.api.removeLocation(target.id);
 		this.pending.set(null);
-		this.run(action, 'Valeur supprimée.');
-	}
-
-	// Un lieu ne peut pas devenir son propre parent : on l'écarte de la liste des parents possibles
-	protected parentChoices(exceptId: number | null) {
-		return (this.data()?.locations ?? []).filter((location) => location.id !== exceptId);
+		this.busy.set(true);
+		this.error.set(null);
+		action.subscribe({
+			next: () => {
+				this.busy.set(false);
+				this.toast.success('Valeur supprimée.');
+				this.api.notifyChanged();
+				this.load();
+			},
+			error: (error) => {
+				this.busy.set(false);
+				this.error.set(errorMessage(error));
+			},
+		});
 	}
 }
