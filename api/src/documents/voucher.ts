@@ -34,7 +34,7 @@ function formatDate(iso: string) {
 function renderPdf(draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
 	return new Promise((resolve, reject) => {
 		// Police par défaut fournie par nous : pdfkit ne va pas chercher ses polices standard sur le disque
-		const doc = new PDFDocument({ size: 'A4', margin: 56, font: FONT_REGULAR } as PDFKit.PDFDocumentOptions);
+		const doc = new PDFDocument({ size: 'A4', margin: 56, font: FONT_REGULAR } as unknown as PDFKit.PDFDocumentOptions);
 		doc.registerFont('Regular', FONT_REGULAR);
 		doc.registerFont('Bold', FONT_BOLD);
 		doc.registerFont('Italic', FONT_ITALIC);
