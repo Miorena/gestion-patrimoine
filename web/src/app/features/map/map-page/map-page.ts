@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import * as L from 'leaflet';
 import { errorMessage } from '../../../core/http/http-error';
-import { createMap, pin } from '../leaflet-utils';
+import { addLocateControl, createMap, getUserPosition, pin, showUser } from '../leaflet-utils';
 import { DEFAULT_CENTER, MapAsset } from '../map.models';
 import { MapService } from '../map.service';
 
@@ -17,6 +17,8 @@ export class MapPage {
 	private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
 	private map?: L.Map;
 	private readonly markers = new Map<number, L.Marker>(); // un repère par bien
+	private userLayer?: L.LayerGroup; // « vous êtes ici »
+	private locateControl?: { setBusy: (busy: boolean) => void };
 
 	protected readonly assets = signal<MapAsset[]>([]);
 	protected readonly search = signal('');
@@ -36,6 +38,7 @@ export class MapPage {
 	constructor() {
 		afterNextRender(() => {
 			this.map = createMap(this.mapElement().nativeElement, DEFAULT_CENTER, 6);
+			this.locateControl = addLocateControl(this.map, () => this.locate());
 			this.mapService.assets().subscribe({
 				next: (assets) => {
 					this.assets.set(assets);
@@ -49,6 +52,20 @@ export class MapPage {
 			});
 		});
 		inject(DestroyRef).onDestroy(() => this.map?.remove());
+	}
+
+	// Bouton « Ma position » : affiche l'utilisateur sur la carte
+	private async locate() {
+		if (!this.map) return;
+		this.locateControl?.setBusy(true);
+		this.error.set(null);
+		try {
+			this.userLayer = showUser(this.map, await getUserPosition(), this.userLayer);
+		} catch (error) {
+			this.error.set(error instanceof Error ? error.message : 'Localisation impossible.');
+		} finally {
+			this.locateControl?.setBusy(false);
+		}
 	}
 
 	protected kindLabel(asset: MapAsset) {

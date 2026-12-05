@@ -3,7 +3,7 @@ import * as L from 'leaflet';
 import { errorMessage } from '../../../core/http/http-error';
 import { ToastService } from '../../../core/toast/toast.service';
 import { Asset } from '../../assets/models/asset.model';
-import { createMap, pin } from '../leaflet-utils';
+import { UserFix, addLocateControl, createMap, getUserPosition, pin, showUser } from '../leaflet-utils';
 import { DEFAULT_CENTER, PlaceResult, Position } from '../map.models';
 import { MapService } from '../map.service';
 
@@ -23,6 +23,8 @@ export class AssetPosition {
 	private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
 	private map?: L.Map;
 	private marker?: L.Marker;
+	private userLayer?: L.LayerGroup; // « vous êtes ici »
+	private locateControl?: { setBusy: (busy: boolean) => void };
 
 	protected readonly saved = signal<Position | null>(null); // position enregistrée
 	protected readonly draft = signal<{ latitude: number; longitude: number } | null>(null); // position choisie, pas encore enregistrée
@@ -34,6 +36,11 @@ export class AssetPosition {
 	protected readonly mode = signal<'search' | 'coordinates'>('search');
 	protected readonly searching = signal(false);
 	protected readonly results = signal<PlaceResult[] | null>(null); // null : aucune recherche lancée
+	protected readonly query = signal(''); // texte tapé dans le champ de recherche
+	protected readonly userFix = signal<UserFix | null>(null); // position de l'utilisateur, une fois localisé
+
+	// « Annuler » sert dès qu'il y a quelque chose à défaire : position modifiée, recherche en cours ou « ma position » affichée
+	protected readonly canCancel = computed(() => this.dirty() || this.userFix() !== null || this.results() !== null || this.query() !== '');
 
 	// Enregistrer n'a de sens que si la position choisie diffère de celle enregistrée
 	protected readonly dirty = computed(() => {
@@ -46,6 +53,7 @@ export class AssetPosition {
 	constructor() {
 		afterNextRender(() => {
 			this.map = createMap(this.mapElement().nativeElement, DEFAULT_CENTER, 6);
+			this.locateControl = addLocateControl(this.map, () => this.locate());
 			// Un clic sur la carte place le repère (réservé à ceux qui peuvent modifier)
 			this.map.on('click', (event: L.LeafletMouseEvent) => {
 				this.results.set(null); // un clic sur la carte referme la liste de résultats
@@ -78,6 +86,35 @@ export class AssetPosition {
 				this.loading.set(false);
 			},
 		});
+	}
+
+	// Bouton « Ma position » : le navigateur demande l'autorisation, puis la carte se cadre sur l'utilisateur
+	protected async locate() {
+		if (!this.map) return;
+		this.locateControl?.setBusy(true);
+		this.error.set(null);
+		try {
+			const fix = await getUserPosition();
+			this.userFix.set(fix);
+			this.userLayer = showUser(this.map, fix, this.userLayer);
+		} catch (error) {
+			this.error.set(error instanceof Error ? error.message : 'Localisation impossible.');
+		} finally {
+			this.locateControl?.setBusy(false);
+		}
+	}
+
+	// Place le bien là où se trouve l'utilisateur (par exemple sur place, depuis un téléphone)
+	protected placeHere() {
+		const fix = this.userFix();
+		if (fix) this.setDraft(fix.latitude, fix.longitude);
+	}
+
+	// Remet la carte comme à l'ouverture : sur le bien enregistré, ou sur la vue générale s'il n'est pas placé
+	private resetView() {
+		const saved = this.saved();
+		if (saved) this.map?.setView([saved.latitude, saved.longitude], 16);
+		else this.map?.setView(DEFAULT_CENTER, 6);
 	}
 
 	// Nombre à 6 décimales (la précision enregistrée par la base)
@@ -171,11 +208,18 @@ export class AssetPosition {
 		});
 	}
 
-	// Revient à la position enregistrée
+	// Annule tout : recherche, résultats, « ma position » et position choisie. La carte revient à son état d'origine.
 	protected cancel() {
+		this.results.set(null);
+		this.query.set('');
+		this.error.set(null);
+		this.userLayer?.remove();
+		this.userLayer = undefined;
+		this.userFix.set(null);
 		const saved = this.saved();
 		this.draft.set(saved ? { latitude: saved.latitude, longitude: saved.longitude } : null);
-		this.drawMarker(true);
+		this.drawMarker(false);
+		this.resetView();
 	}
 
 	protected remove() {
@@ -187,6 +231,7 @@ export class AssetPosition {
 				this.saved.set(null);
 				this.draft.set(null);
 				this.drawMarker(false);
+				this.resetView();
 				this.busy.set(false);
 				this.toast.success('Bien retiré de la carte.');
 				this.changed.emit();

@@ -21,7 +21,7 @@
         <div class="geo-form">
           <!-- Le champ et sa liste de résultats sont dans le même bloc : la liste a exactement la largeur du champ -->
           <div class="geo-field">
-            <input #q type="search" placeholder="Rechercher un lieu : parc, restaurant, rue, quartier…" aria-label="Lieu à rechercher" (keydown.enter)="search(q.value)" (keydown.escape)="results.set(null)" />
+            <input #q type="search" placeholder="Rechercher un lieu : parc, restaurant, rue, quartier…" aria-label="Lieu à rechercher" [value]="query()" (input)="query.set($any($event.target).value)" (keydown.enter)="search(q.value)" (keydown.escape)="results.set(null)" />
             @if (results(); as list) {
               <ul class="geo-results" role="listbox" aria-label="Résultats de la recherche">
                 @for (place of list; track place.name) {
@@ -68,7 +68,10 @@
         @if (saved()) {
           <button type="button" class="btn btn-sm geo-remove" [disabled]="busy()" (click)="remove()">Retirer de la carte</button>
         }
-        <button type="button" class="btn btn-sm" [disabled]="!dirty() || busy()" (click)="cancel()">Annuler</button>
+        @if (userFix()) {
+          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="placeHere()">Placer le bien ici</button>
+        }
+        <button type="button" class="btn btn-sm" [disabled]="!canCancel() || busy()" (click)="cancel()">Annuler</button>
         <button type="button" class="btn btn-primary btn-sm" [disabled]="!dirty() || busy()" (click)="save()">
           {{ busy() ? 'Enregistrement…' : 'Enregistrer' }}
         </button>

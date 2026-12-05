@@ -260,3 +260,8 @@ app-map-page {
 .geo-remove {
   color: var(--danger);
 }
+
+/* Bouton « Ma position » de la carte */
+.map-locate-btn { display: flex !important; align-items: center; justify-content: center; color: #333; cursor: pointer; }
+.map-locate-btn svg { width: 18px; height: 18px; }
+.map-locate-btn.busy { opacity: 0.45; pointer-events: none; }
