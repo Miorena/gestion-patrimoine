@@ -14,6 +14,18 @@ function sameAsPassword(group: AbstractControl): ValidationErrors | null {
 	selector: 'app-reset-password',
 	imports: [ReactiveFormsModule, RouterLink],
 	templateUrl: './reset-password.html',
+	styles: `
+		.pwd-box { position: relative; display: block; }
+		.pwd-box input { width: 100%; padding-right: 2.75rem; box-sizing: border-box; }
+		.pwd-eye {
+			position: absolute; top: 50%; right: 0.35rem; transform: translateY(-50%);
+			display: inline-flex; align-items: center; justify-content: center;
+			width: 2.1rem; height: 2.1rem; padding: 0; border: 0; border-radius: 8px;
+			background: transparent; color: var(--muted, #666); cursor: pointer;
+		}
+		.pwd-eye:hover { color: var(--text, #111); background: rgba(0, 0, 0, 0.06); }
+		.pwd-eye svg { width: 1.25rem; height: 1.25rem; }
+	`,
 })
 export class ResetPassword {
 	private readonly passwordService = inject(PasswordService);
@@ -32,7 +44,9 @@ export class ResetPassword {
 	);
 	protected readonly busy = signal(false);
 	protected readonly error = signal<string | null>(null);
-	protected readonly visible = signal(false);
+	// Œil de chaque champ : affiche ou masque le mot de passe saisi
+	protected readonly showPassword = signal(false);
+	protected readonly showConfirm = signal(false);
 
 	protected submit() {
 		if (this.form.invalid) {
