@@ -24,7 +24,11 @@ interface PendingDelete {
 // Localisation avec son niveau de profondeur (pour l'affichage en arborescence)
 interface LocationRow extends LocationRef {
 	depth: number;
+	path: string; // chemin complet : « Siège › Bâtiment A » (affiché dans la liste « Situé dans »)
 }
+
+// Type proposé par défaut pour un lieu créé à l'intérieur d'un autre
+const NEXT_TYPE: Record<string, string> = { site: 'batiment', batiment: 'bureau', bureau: 'salle', salle: 'salle' };
 
 const FAMILY_LABELS: Record<string, string> = { equipement: 'Équipement', immobilier: 'Immobilier' };
 
@@ -64,6 +68,11 @@ export class ReferencesTab implements OnInit {
 	protected fType = 'site';
 	protected fParent: number | null = null;
 
+	// Arborescence des localisations : recherche et branches repliées
+	protected readonly query = signal('');
+	protected readonly collapsed = signal<ReadonlySet<number>>(new Set());
+	private collapsedInitialised = false;
+
 	// Localisations rangées en arborescence : chaque parent est suivi de ses enfants (déjà triés par le serveur)
 	protected readonly locationRows = computed<LocationRow[]>(() => {
 		const all = this.data()?.locations ?? [];
@@ -73,14 +82,46 @@ export class ReferencesTab implements OnInit {
 			children.set(key, [...(children.get(key) ?? []), location]);
 		}
 		const rows: LocationRow[] = [];
-		const walk = (parentId: number | null, depth: number) => {
+		const walk = (parentId: number | null, depth: number, parentPath: string) => {
 			for (const location of children.get(parentId) ?? []) {
-				rows.push({ ...location, depth });
-				walk(location.id, depth + 1);
+				const path = parentPath ? `${parentPath} › ${location.name}` : location.name;
+				rows.push({ ...location, depth, path });
+				walk(location.id, depth + 1, path);
 			}
 		};
-		walk(null, 0);
+		walk(null, 0, '');
 		return rows;
+	});
+
+	// Lignes réellement affichées : filtrées par la recherche, ou privées des branches repliées
+	protected readonly visibleRows = computed<LocationRow[]>(() => {
+		const rows = this.locationRows();
+		const q = this.query().trim().toLowerCase();
+		if (q) {
+			// Recherche : on garde les lieux qui correspondent et leurs parents (pour garder le contexte), tout est déplié
+			const byId = new Map(rows.map((r) => [r.id, r]));
+			const keep = new Set<number>();
+			for (const row of rows) {
+				const label = `${row.name} ${this.typeLabels[row.type] ?? row.type}`.toLowerCase();
+				if (!label.includes(q)) continue;
+				let current: LocationRow | undefined = row;
+				while (current && !keep.has(current.id)) {
+					keep.add(current.id);
+					current = current.parentId === null ? undefined : byId.get(current.parentId);
+				}
+			}
+			return rows.filter((r) => keep.has(r.id));
+		}
+		const hidden = this.collapsed();
+		const byId = new Map(rows.map((r) => [r.id, r]));
+		return rows.filter((r) => {
+			let parentId = r.parentId;
+			while (parentId !== null) {
+				if (hidden.has(parentId)) return false;
+				parentId = byId.get(parentId)?.parentId ?? null;
+			}
+			return true;
+		});
 	});
 
 	// Parents proposés : toutes les localisations, sauf celle qu'on modifie et ses descendants (pas de boucle)
@@ -98,6 +139,7 @@ export class ReferencesTab implements OnInit {
 	protected readonly count = computed(() => {
 		const d = this.data();
 		if (!d) return 0;
+		if (this.section() === 'locations' && this.query().trim()) return this.visibleRows().length;
 		return this.section() === 'categories' ? d.categories.length : this.section() === 'states' ? d.states.length : d.locations.length;
 	});
 
@@ -111,11 +153,6 @@ export class ReferencesTab implements OnInit {
 		this.pending.set(null);
 	}
 
-	// Retrait (espaces insécables) pour montrer le niveau dans la liste « Situé dans »
-	protected indent(depth: number) {
-		return '\u00A0\u00A0'.repeat(depth);
-	}
-
 	protected familyLabel(family: string) {
 		return FAMILY_LABELS[family] ?? family.charAt(0).toUpperCase() + family.slice(1);
 	}
@@ -126,12 +163,36 @@ export class ReferencesTab implements OnInit {
 			next: (data) => {
 				this.data.set(data);
 				this.loading.set(false);
+				// Au premier affichage, toutes les branches sont repliées : seuls les lieux principaux sont visibles
+				if (!this.collapsedInitialised) {
+					this.collapsedInitialised = true;
+					this.collapsed.set(new Set(data.locations.filter((l) => data.locations.some((c) => c.parentId === l.id)).map((l) => l.id)));
+				}
 			},
 			error: (error) => {
 				this.loading.set(false);
 				this.error.set(errorMessage(error));
 			},
 		});
+	}
+
+	// ----- Arborescence : replier / déplier -----
+	protected toggle(id: number) {
+		const next = new Set(this.collapsed());
+		if (!next.delete(id)) next.add(id);
+		this.collapsed.set(next);
+	}
+
+	protected expandAll() {
+		this.collapsed.set(new Set());
+	}
+
+	protected collapseAll() {
+		this.collapsed.set(new Set(this.locationRows().filter((r) => r.children > 0).map((r) => r.id)));
+	}
+
+	protected onSearch(value: string) {
+		this.query.set(value);
 	}
 
 	protected show(section: Section) {
@@ -141,11 +202,13 @@ export class ReferencesTab implements OnInit {
 	}
 
 	// ----- Fenêtre d'ajout / de modification -----
-	protected openAdd() {
+	// parentId : lieu dans lequel on crée (bouton « + » d'une ligne) ; sinon on part d'un lieu de premier niveau
+	protected openAdd(parentId: number | null = null) {
 		this.fLabel = '';
 		this.fFamily = this.data()?.families[0] ?? '';
-		this.fType = 'site';
-		this.fParent = null;
+		const parent = parentId === null ? null : (this.data()?.locations.find((l) => l.id === parentId) ?? null);
+		this.fParent = parent ? parent.id : null;
+		this.fType = parent ? (NEXT_TYPE[parent.type] ?? 'salle') : 'site';
 		this.openDialog({ mode: 'add', id: null });
 	}
 
@@ -190,6 +253,11 @@ export class ReferencesTab implements OnInit {
 
 		const id = current.id;
 		const adding = current.mode === 'add';
+		if (this.section() === 'locations' && this.fParent !== null) {
+			const open = new Set(this.collapsed());
+			open.delete(this.fParent);
+			this.collapsed.set(open);
+		}
 		let action: Observable<unknown>;
 		switch (this.section()) {
 			case 'categories':
