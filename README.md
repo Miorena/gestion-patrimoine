@@ -1,11 +1,12 @@
 # Gestion du patrimoine
 
 Application web de gestion d'un parc de biens (équipements, mobilier, véhicules, immobilier) : inventaire,
-suivi de l'état, validation de l'acquisition, affectation aux services et agents, sortie du patrimoine, et historique de chaque modification.
+suivi de l'état, validation de l'acquisition, affectation aux services et agents, sortie du patrimoine, pièces jointes et bons en PDF,
+localisation sur une carte, et historique de chaque modification.
 
 - **API** : NestJS + TypeORM + PostgreSQL
 - **Interface** : Angular
-- **Exécution** : Docker (base, API et interface), utilisable depuis plusieurs appareils du réseau local
+- **Exécution** : Docker (base, API et interface) sur un réseau local, ou en ligne sur Vercel avec une base Neon
 
 ## Sommaire
 
@@ -14,6 +15,7 @@ suivi de l'état, validation de l'acquisition, affectation aux services et agent
 3. [Démarrage avec Docker](#3-démarrage-avec-docker)
 4. [Développement local](#4-développement-local)
 5. [Configuration](#5-configuration)
+   (dont [mise en ligne sur Vercel](#mise-en-ligne-sur-vercel))
 6. [Base de données](#6-base-de-données)
 7. [Rôles et droits](#7-rôles-et-droits)
 8. [Règles de gestion](#8-règles-de-gestion)
@@ -41,6 +43,9 @@ suivi de l'état, validation de l'acquisition, affectation aux services et agent
 
 - Onglet **Informations** : les champs sont groupés par sections (Identification, Acquisition, Équipement ou Immobilier, Observations).
 - Onglet **Affectations** : situation du bien et actions d'affectation (voir ci-dessous).
+- Onglet **Sortie** : demande de sortie du bien (voir ci-dessous).
+- Onglet **Documents** : pièces jointes et bons générés (voir ci-dessous).
+- Onglet **Carte** : emplacement du bien (voir ci-dessous).
 - Onglet **Historique** : frise chronologique de toutes les actions (création, modification, validation, affectation, transfert, restitution), avec les valeurs avant → après.
 - Bouton **Modifier** : les mêmes champs deviennent modifiables, avec **Enregistrer** et **Annuler**.
 - Bouton **Nouveau** : formulaire vide. Annuler réaffiche la première ligne de la liste.
@@ -50,6 +55,7 @@ suivi de l'état, validation de l'acquisition, affectation aux services et agent
 
 - **Affecter** un bien à un service, et éventuellement à un agent de ce service ; le **transférer** vers un autre service ou agent ; le **restituer**.
 - Un motif peut être saisi à chaque opération. Chaque mouvement est inscrit dans l'historique du bien.
+- Chaque affectation génère un **bon d'affectation** et chaque transfert un **bon de transfert**, en PDF, rattachés au bien (onglet Documents).
 - Bien hors lot : un seul affectataire à la fois ; pour le changer, on utilise le transfert.
 - Bien géré par lot : on affecte, transfère ou restitue une **quantité** (partielle ou totale). L'onglet affiche le total, les unités affectées et les unités disponibles.
   En cas d'opération partielle, le reliquat reste affecté au service d'origine.
@@ -64,25 +70,52 @@ suivi de l'état, validation de l'acquisition, affectation aux services et agent
 - À la validation : si toutes les unités restantes sortent, le bien passe dans l'état final du motif (Cédé, Réformé ou Perdu ; la destruction donne Réformé) ; pour une sortie partielle, la quantité du lot diminue.
 - Demander ou annuler : Administrateur et Gestionnaire. Valider ou refuser : Responsable et Administrateur, personne d'autre. La page « Sorties » liste les demandes (par défaut celles en attente) avec recherche et filtre par statut.
 
+**Documents** (onglet « Documents » d'un bien)
+
+- Ajout d'un ou plusieurs fichiers **PDF** (10 Mo maximum chacun) : facture, reçu, photo en PDF, etc.
+- Visualisation dans une fenêtre (icône en forme d'œil) ; suppression avec confirmation.
+- Les bons d'affectation et de transfert sont créés automatiquement (type `bon_affectation` ou `bon_transfert`), dans la même transaction que l'opération : pas d'affectation sans bon.
+- Ajouter et supprimer : Administrateur et Gestionnaire. Consulter : tous les rôles.
+- Les fichiers sont stockés dans la base (colonne `bytea`) : une seule sauvegarde suffit.
+
+**Carte** (onglet « Carte » d'un bien, et page « Carte » du menu)
+
+- Carte Leaflet avec les fonds OpenStreetMap, sans clé d'API.
+- Placer un bien : recherche d'un lieu par son nom (Nominatim, lancée par un clic sur le bouton), clic sur la carte, saisie des coordonnées ou bouton **Ma position** (géolocalisation du navigateur, HTTPS requis hors `localhost`).
+  Annuler une recherche remet la carte et le marqueur dans leur état d'origine.
+- Sur un ordinateur sans GPS, la position vient de l'adresse IP et peut être très approximative : préférer un clic sur la carte.
+- La page **Carte** affiche tous les biens localisés ; un clic sur un marqueur ouvre la fiche.
+- Placer, déplacer ou retirer : Administrateur et Gestionnaire. Consulter : tous.
+
 **Navigation**
 
-- Menu latéral (icône en haut à gauche) : Accueil, Historique, Sorties, Paramètres, Déconnexion (en rouge, en bas du panneau).
+- Menu latéral (icône en haut à gauche) : Accueil, Historique, Sorties, Carte, Paramètres, Déconnexion (en rouge, en bas du panneau).
 - **Historique global** (`/history`) : tous les événements de tous les biens dans un seul tableau, avec recherche
   (bien, code, utilisateur, détails), filtre par type d'action, tri par colonne et pagination.
 
 **Paramètres (administrateur uniquement)**
 
-- **Utilisateurs** : liste, création (nom, e-mail, mot de passe, rôle) et changement de rôle.
-  Un administrateur ne peut pas modifier son propre rôle.
+- **Utilisateurs** : liste, création (nom, e-mail, mot de passe, rôle), changement de rôle, correction du nom et de l'**adresse e-mail** (seul l'administrateur peut le faire).
+  Un administrateur ne peut pas modifier son propre rôle. Changer l'e-mail annule les liens de réinitialisation déjà envoyés à l'ancienne adresse.
+- **Référentiels** : ajout, renommage et suppression des catégories, des états et des localisations, dans une fenêtre, avec des listes triées par ordre alphabétique
+  (les localisations sont indentées selon leur parent). Un élément utilisé par des biens ne peut pas être supprimé (le message indique le nombre de biens concernés) ;
+  les états du système (En stock, En service, En maintenance, Cédé, Réformé, Perdu) ne se modifient pas.
 - **Organisation** : ajout, renommage et suppression de directions et de services, ajout, modification (y compris le déplacement vers un autre service) et suppression d'agents.
   Deux colonnes : à gauche une carte par direction avec ses services et la recherche, à droite le service choisi et ses agents.
   La suppression est refusée si l'élément est encore utilisé.
+
+**Mot de passe oublié** (page de connexion)
+
+- Le lien « Mot de passe oublié ? » ouvre `/forgot-password` : on saisit son e-mail et l'API répond toujours de la même façon, que le compte existe ou non.
+- Si le compte existe, un e-mail contient un lien `/reset-password?token=…` valable **30 minutes** et utilisable **une seule fois** ; au plus un e-mail par minute et par compte.
+- La page du lien demande le nouveau mot de passe et sa confirmation, chacun avec un bouton œil pour l'afficher ou le masquer.
+- Le jeton n'est jamais stocké en clair : seule son empreinte SHA-256 est en base. L'e-mail part par SMTP (voir [Configuration](#5-configuration)).
 
 **Confort d'utilisation**
 
 - Notifications (toasts) après chaque action : connexion, déconnexion, ajout, modification, validation.
 - Confirmation avant la déconnexion.
-- Mot de passe affichable à la connexion et à la création d'un utilisateur.
+- Mot de passe affichable (bouton œil) à la connexion, à la création d'un utilisateur et à la réinitialisation.
 - L'écran tient dans la fenêtre : le nombre de biens par page s'adapte à la hauteur disponible.
 - Affichage empilé (liste au-dessus du détail) sur les écrans de moins de 1000 px.
 
@@ -95,6 +128,8 @@ Navigateur ──► nginx (interface Angular + proxy /api) ──► API NestJS
               port 8081                                    interne          127.0.0.1:5433
 ```
 
+En ligne, l'interface et l'API sont deux services Vercel déclarés dans `vercel.json` (`/api` est redirigé vers l'API) et la base est hébergée par Neon.
+
 Avec Docker, un seul port est exposé au réseau : **8081**. L'interface appelle `/api` (même adresse que la page),
 nginx relaie vers l'API : il n'y a donc pas de CORS à gérer et l'application fonctionne depuis n'importe quel appareil.
 
@@ -106,9 +141,13 @@ gestion-patrimoine/
 │   │   ├── organization/         directions, services, agents (entities/, dto/)
 │   │   ├── assignments/          affectations, transferts, restitutions (entities/, dto/)
 │   │   ├── exits/                demandes de sortie et leur validation (entities/, dto/)
-│   │   ├── auth/                 connexion et JWT
+│   │   ├── documents/            pièces jointes, génération des bons PDF (pdf-fonts.ts : police Liberation Sans intégrée, voucher.ts)
+│   │   ├── geo/                  position des biens et carte générale
+│   │   ├── references/           gestion des catégories, états et localisations (admin)
+│   │   ├── auth/                 connexion, JWT, mot de passe oublié
 │   │   │   ├── decorators/       @Public, @Roles, @CurrentUser
 │   │   │   ├── guards/           garde JWT (globale) et garde des rôles
+│   │   │   ├── password-reset.service.ts · mail.service.ts   réinitialisation et envoi d'e-mails
 │   │   │   └── dto/ · types/     corps du login, contenu du jeton
 │   │   ├── users/                utilisateurs et rôles (entities/, enums/)
 │   │   ├── lookups/              catégories, états, localisations (entities/, enums/)
@@ -116,8 +155,8 @@ gestion-patrimoine/
 │   │   │   ├── assets.controller · assets.service · assets.module
 │   │   │   ├── asset.rules.ts    règles de gestion (fonctions pures)
 │   │   │   └── dto/ · entities/ · enums/
-│   │   ├── common/               code transversal (transformer des NUMERIC)
-│   │   └── database/             migration, script SQL v2, seed
+│   │   ├── common/               code transversal (transformer des NUMERIC, tri)
+│   │   └── database/             migrations, script SQL v2, seed
 │   └── dockerfile
 ├── web/                          Interface Angular
 │   ├── src/
@@ -132,7 +171,10 @@ gestion-patrimoine/
 │   │       └── features/
 │   │           ├── history/      historique global (recherche, filtre, tri)
 │   │           ├── exits/        page Sorties (liste, validation, refus)
-│   │           ├── settings/     paramètres : onglets utilisateurs et organisation
+│   │           ├── settings/     paramètres : onglets utilisateurs, organisation et référentiels
+│   │           ├── map/          carte générale (map-page/) et position d'un bien (asset-position/)
+│   │           ├── password/     mot de passe oublié et nouveau mot de passe
+│   │           ├── documents/    onglet Documents d'un bien
 │   │           ├── login/
 │   │           └── assets/       service, models/, utils/, constantes,
 │   │                             asset-list/ et asset-panel/ (liste + panneau de détail),
@@ -146,7 +188,7 @@ gestion-patrimoine/
 
 ### Organisation du code
 
-**API : un dossier par fonctionnalité.** Chaque dossier (`auth`, `users`, `lookups`, `assets`) regroupe son module,
+**API : un dossier par fonctionnalité.** Chaque dossier (`auth`, `users`, `lookups`, `assets`, etc.) regroupe son module,
 son contrôleur, son service et, selon le besoin, `dto/` (ce que le client a le droit d'envoyer), `entities/` (les tables) et `enums/`.
 
 | Où ?              | Quoi                                                                                              |
@@ -275,11 +317,29 @@ Les deux modes ne se gênent pas : en Docker, l'API n'est pas publiée sur le po
 | `DATABASE_URL`           | Connexion PostgreSQL                                                                                      | `postgresql://patrimoine:patrimoine@localhost:5433/patrimoine` |
 | `JWT_SECRET`             | Clé de signature des jetons : longue chaîne aléatoire (32 caractères minimum conseillés)                  | `openssl rand -hex 32`                                         |
 | `JWT_EXPIRES_IN_SECONDS` | Durée d'une session                                                                                       | `28800` (8 heures)                                             |
-| `FRONTEND_URL`           | Origine autorisée par CORS (utile seulement si l'interface est servie depuis une autre adresse que l'API) | `http://localhost:4200`                                        |
+| `FRONTEND_URL`           | Adresse **publique** de l'application, sans `/` final : le lien de l'e-mail de réinitialisation en est construit (et origine CORS si l'interface est servie ailleurs que par l'API) | `http://localhost:4200` ou `https://patrimoine-web-iota.vercel.app` |
+| `SMTP_HOST`, `SMTP_PORT` | Serveur d'envoi des e-mails. Sans `SMTP_HOST`, aucun e-mail n'est envoyé : le lien est écrit dans les logs de l'API | `smtp.gmail.com`, `587`                                        |
+| `SMTP_USER`, `SMTP_PASSWORD` | Compte d'envoi ; avec Gmail, un **mot de passe d'application** (validation en deux étapes requise) | `adresse@gmail.com`                                            |
+| `MAIL_FROM`              | Expéditeur affiché                                                                                        | `"Gestion du patrimoine <adresse@gmail.com>"`                  |
 | `PORT`                   | Port de l'API                                                                                             | `3000`                                                         |
 
 Pour une base hébergée sur Neon, l'URL se termine par `?sslmode=require` et doit être celle de la **connexion directe**
-(pas le pooler). Les fichiers `.env` ne sont jamais envoyés sur GitHub.
+(pas le pooler). Les fichiers `.env` ne sont jamais envoyés sur GitHub : si un mot de passe (base, SMTP) a été exposé, le révoquer et en générer un nouveau.
+
+### Mise en ligne sur Vercel
+
+1. Créer une base Neon et copier l'URL de connexion directe.
+2. Importer le dépôt dans Vercel : `vercel.json` déclare deux services, `api` et `web`, et redirige `/api` vers l'API.
+3. Renseigner les variables d'environnement de l'API : `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`, `SMTP_*`, `MAIL_FROM`.
+4. Déployer.
+
+Points d'attention :
+
+- **Une variable modifiée ne s'applique qu'aux nouveaux déploiements** : après toute modification (par exemple `FRONTEND_URL`), lancer un *Redeploy*.
+- Un build qui échoue laisse l'ancienne version en ligne : vérifier l'état du dernier déploiement avant de conclure qu'un correctif « ne marche pas ».
+- Les PDF utilisent la police **Liberation Sans**, intégrée au code (`pdf-fonts.ts`) : les polices standard de pdfkit ne sont pas disponibles dans la fonction Vercel.
+- Une requête est limitée à environ **4,5 Mo** sur Vercel : les gros PDF (jusqu'à 10 Mo) ne passent qu'en Docker ou avec un stockage d'objets externe.
+- Après un déploiement, un onglet resté ouvert peut afficher « Failed to load module script » : recharger avec `Ctrl + Maj + R`.
 
 ---
 
@@ -298,9 +358,21 @@ PostgreSQL 18 (même version que Neon). Le schéma est créé par la migration `
 | `direction`, `service`, `agent`                          | Organisation, gérée dans Paramètres                                                              |
 | `affectation`                                            | Mouvements d'un bien : affectation, transfert, retour (avec quantité pour les lots)              |
 | `sortie`                                                 | Demandes de sortie : motif, quantité, statut, demandeur, décision                                |
+| `document`                                               | Pièces jointes et bons PDF (contenu en `bytea`, type `piece`, `bon_affectation` ou `bon_transfert`) |
+| `position_bien`                                          | Latitude et longitude d'un bien (au plus une position par bien)                                  |
+| `reinitialisation_mdp`                                   | Jetons de réinitialisation : empreinte SHA-256, expiration, date d'utilisation                   |
 
-La migration `AddRoles` ajoute les rôles Consultant, Chef de service et Auditeur / Comptable.
-La migration `ReworkExits` recrée la table `sortie` (plusieurs sorties par bien, quantité, statuts, demandeur et décideur) : l'ancienne table n'était utilisée par aucun écran.
+Migrations suivantes, exécutées dans l'ordre :
+
+| Migration           | Contenu                                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `InitSchema`        | Schéma complet (`schema_v2.sql`)                                                                                     |
+| `AddRoles`          | Rôles Consultant, Chef de service et Auditeur / Comptable                                                            |
+| `ReworkExits`       | Recrée `sortie` (plusieurs sorties par bien, quantité, statuts, demandeur et décideur)                               |
+| `AddDocuments`      | Table `document`                                                                                                     |
+| `AddAssetPositions` | Table `position_bien`                                                                                                |
+| `AddPasswordResets` | Table `reinitialisation_mdp`                                                                                         |
+
 Avec Docker elle s'exécute au démarrage de l'API ; en développement : `npm run migration:run` dans `api`.
 
 **Catégories** : Mobilier, Informatique & Télécom, Véhicules, Équipements techniques, Immobilier, Autres (la famille _immobilier_ concerne seulement la catégorie Immobilier).
@@ -347,12 +419,15 @@ La sauvegarde contient aussi les comptes (mots de passe hachés) : ne pas la com
 | Affecter, transférer, restituer un bien         | oui            | oui          | non         | non             | non        | non                  |
 | Demander ou annuler une sortie                  | oui            | oui          | non         | non             | non        | non                  |
 | Valider ou refuser une sortie                   | oui            | non          | oui         | non             | non        | non                  |
-| Paramètres (utilisateurs, organisation)         | oui            | non          | non         | non             | non        | non                  |
+| Ajouter ou supprimer un document                | oui            | oui          | non         | non             | non        | non                  |
+| Placer, déplacer ou retirer un bien sur la carte | oui           | oui          | non         | non             | non        | non                  |
+| Consulter documents et carte                    | oui            | oui          | oui         | oui             | oui        | oui                  |
+| Paramètres (utilisateurs, organisation, référentiels) | oui      | non          | non         | non             | non        | non                  |
 
 Consultant et Auditeur / Comptable sont en lecture seule. Le Chef de service l'est aussi pour l'instant :
 ses droits sur les affectations de son service restent à préciser.
 
-Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition, Affecter, Transférer, Restituer, Demander une sortie, Valider, Refuser) n'apparaissent que pour les rôles autorisés,
+Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition, Affecter, Transférer, Restituer, Demander une sortie, Valider, Refuser, Ajouter un document, Enregistrer la position) n'apparaissent que pour les rôles autorisés,
 et l'API refuse de toute façon les actions non permises (erreur 403).
 
 ---
@@ -375,13 +450,20 @@ et l'API refuse de toute façon les actions non permises (erreur 403).
 | Concurrence  | Le bien est verrouillé pendant une affectation, un transfert ou une restitution : deux opérations simultanées ne peuvent pas dépasser la quantité.                                                  |
 | Sortie       | Un bien (ou une unité) affecté ne peut pas sortir : on le restitue d'abord. Les unités d'une demande en attente sont réservées (non affectables). Hors lot, la sortie est entière ; pour un lot, elle peut être partielle.          |
 | Décision     | Seuls un Responsable ou un Administrateur valident ou refusent. Une demande n'est décidée qu'une fois (sinon erreur 409). Le refus exige un motif. Après validation, la quantité (sortie partielle) ou l'état (sortie totale) change. |
+| Documents    | PDF uniquement, 10 Mo maximum par fichier. Le bon d'affectation ou de transfert est créé dans la même transaction que l'opération : si le PDF échoue, l'opération est annulée.                    |
+| Position     | Latitude entre −90 et 90, longitude entre −180 et 180 ; une seule position par bien ; chaque pose ou retrait est inscrit dans l'historique.                                                         |
+| Référentiels | Nom unique dans chaque liste ; un élément utilisé par des biens ne se supprime pas ; les états du système ne se modifient pas et ne se suppriment pas.                                              |
+| Réinitialisation | Lien valable 30 minutes, à usage unique ; réponse identique que le compte existe ou non ; un e-mail par minute et par compte.                                                                |
+| E-mail       | Unique parmi les utilisateurs ; seul l'administrateur peut le modifier.                                                                                                                             |
 | Code         | Généré par la base à la création, jamais modifiable.                                                                                                                                                |
 | Transaction  | Création et modification (bien + détails + historique) se font en une seule transaction : en cas d'erreur, rien n'est enregistré et aucun numéro de code n'est perdu.                               |
 
 Ces règles sont codées dans `api/src/assets/asset.rules.ts` (fonctions pures) et appliquées par `assets.service.ts`. Le code d'inventaire, la quantité affectée et l'historique en ajout seul sont garantis par la base (triggers de `schema_v2.sql`).
 
 L'historique enregistre la **création**, chaque **modification** (champ par champ, avant → après)
-la **validation de l'acquisition**, ainsi que chaque **affectation**, **transfert** et **restitution** (avec les services, l'agent, la quantité et le motif). Les détails d'équipement ou d'immobilier ne sont consignés que s'ils ont réellement changé.
+la **validation de l'acquisition**, chaque **affectation**, **transfert** et **restitution** (avec les services, l'agent, la quantité et le motif),
+les **demandes et décisions de sortie**, l'**ajout et la suppression de documents** et la **pose ou le retrait d'une position**
+(codes `ASSET_CREATED`, `ASSET_UPDATED`, `ACQUISITION_VALIDATED`, `ASSET_ASSIGNED`, `ASSET_TRANSFERRED`, `ASSET_RETURNED`, `EXIT_REQUESTED`, `EXIT_VALIDATED`, `EXIT_REJECTED`, `EXIT_CANCELLED`, `DOCUMENT_ADDED`, `DOCUMENT_REMOVED`, `POSITION_SET`, `POSITION_REMOVED`). Les détails d'équipement ou d'immobilier ne sont consignés que s'ils ont réellement changé.
 
 ---
 
@@ -392,8 +474,10 @@ Préfixe `/api`. Toutes les routes sont protégées par un jeton JWT (en-tête `
 | Méthode | Route                                          | Rôles                        | Rôle de la route                   |
 | ------- | ---------------------------------------------- | ---------------------------- | ---------------------------------- |
 | POST    | `/auth/login`                                  | public                       | Connexion (retourne le jeton)      |
+| POST    | `/auth/forgot-password`                        | public                       | Demande de lien de réinitialisation (`email`) ; réponse identique dans tous les cas |
+| POST    | `/auth/reset-password`                         | public                       | Nouveau mot de passe (`token`, `password`) |
 | GET     | `/auth/me`                                     | tous                         | Utilisateur connecté               |
-| GET     | `/lookups`                                     | tous                         | Catégories, états, localisations   |
+| GET     | `/lookups`                                     | tous                         | Catégories, états, localisations (triés par ordre alphabétique) |
 | GET     | `/assets?page&limit&search&categoryId&stateId` | tous                         | Liste paginée (`limit` de 1 à 100) |
 | GET     | `/assets/:id`                                  | tous                         | Détail d'un bien                   |
 | GET     | `/assets/:id/history`                          | tous                         | Historique d'un bien               |
@@ -411,10 +495,20 @@ Préfixe `/api`. Toutes les routes sont protégées par un jeton JWT (en-tête `
 | POST    | `/exits/:id/validate`                          | Administrateur, Responsable  | Valider la sortie                  |
 | POST    | `/exits/:id/reject`                            | Administrateur, Responsable  | Refuser (`comment` obligatoire)    |
 | POST    | `/exits/:id/cancel`                            | Administrateur, Gestionnaire | Annuler une demande en attente     |
+| GET     | `/assets/:id/documents`                        | tous                         | Documents d'un bien                |
+| POST    | `/assets/:id/documents`                        | Administrateur, Gestionnaire | Joindre un ou plusieurs PDF (multipart, 10 Mo max chacun) |
+| GET     | `/documents/:id/content`                       | tous                         | Contenu du PDF                     |
+| DELETE  | `/documents/:id`                               | Administrateur, Gestionnaire | Supprimer un document              |
+| GET     | `/assets/:id/position`                         | tous                         | Position d'un bien                 |
+| PUT     | `/assets/:id/position`                         | Administrateur, Gestionnaire | Placer ou déplacer (`latitude`, `longitude`) |
+| DELETE  | `/assets/:id/position`                         | Administrateur, Gestionnaire | Retirer le bien de la carte        |
+| GET     | `/map/assets`                                  | tous                         | Biens localisés (carte générale)   |
+| GET     | `/references`                                  | Administrateur               | Catégories, états, localisations avec le nombre de biens liés |
+| POST, PATCH, DELETE | `/references/categories`, `/states`, `/locations` (+ `/:id`) | Administrateur | Ajouter, renommer, supprimer (refusé si utilisé) |
 | GET     | `/users`                                       | Administrateur               | Liste des utilisateurs             |
 | GET     | `/users/roles`                                 | Administrateur               | Rôles disponibles                  |
 | POST    | `/users`                                       | Administrateur               | Créer un utilisateur               |
-| PATCH   | `/users/:id`                                   | Administrateur               | Changer le rôle ou le mot de passe |
+| PATCH   | `/users/:id`                                   | Administrateur               | Changer le nom, l'e-mail, le rôle ou le mot de passe |
 | GET     | `/organization`                                | tous                         | Arbre directions → services → agents |
 | POST    | `/organization/directions`, `/services`, `/agents` | Administrateur           | Ajouter                            |
 | PATCH   | `/organization/directions/:id`, `/services/:id` | Administrateur           | Renommer (refusé si le nom existe déjà) |
@@ -437,6 +531,9 @@ Les décisions importantes et leurs raisons sont dans `docs/carnet_de_bord.md`. 
   et côté interface. Les requêtes de plus de 300 ms sont signalées dans les logs de l'API.
 - **Interface** : composants autonomes Angular, signaux pour l'état, un seul panneau pour la lecture, la modification et la création
   (mêmes champs, mêmes emplacements : rien ne bouge en passant en modification).
+- **Documents et PDF** : fichiers en base (`bytea`) pour tout sauvegarder d'un coup et fonctionner sur Vercel sans disque persistant ; bons générés avec pdfkit et une police embarquée.
+- **Carte** : Leaflet et OpenStreetMap (gratuit, sans clé) ; la recherche de lieu appelle Nominatim uniquement sur clic, pour respecter sa politique d'usage.
+- **Mot de passe oublié** : jeton aléatoire de 32 octets, empreinte SHA-256 en base, usage unique, réponse identique que le compte existe ou non ; e-mail envoyé par Nodemailer (SMTP).
 - **Docker** : l'API applique les migrations à chaque démarrage (sans effet si elles sont déjà faites) ; l'interface est compilée puis servie par nginx.
 
 ---
@@ -453,6 +550,12 @@ Les décisions importantes et leurs raisons sont dans `docs/carnet_de_bord.md`. 
 | `volume patrimoine-pg18 declared as external, but could not be found`              | Créer le volume : `docker volume create patrimoine-pg18`.                                                                                                                                                                                        |
 | La page ne s'ouvre pas depuis un autre appareil                                    | Vérifier que les deux appareils sont sur le même réseau (pas un réseau « invités »), l'adresse utilisée, et le pare-feu (port 8081).                                                                                                             |
 | L'API redémarre en boucle                                                          | `docker compose logs api` : en général `JWT_SECRET` ou la connexion à la base.                                                                                                                                                                   |
+| Le lien de réinitialisation pointe vers `localhost`                                | `FRONTEND_URL` absente, ou modifiée sans redéployer. La corriger puis relancer un déploiement.                                                                                                                                                   |
+| Aucun e-mail de réinitialisation reçu                                              | Vérifier `SMTP_*` et `MAIL_FROM`, le dossier des indésirables et les logs de l'API. Sans `SMTP_HOST`, le lien est seulement écrit dans les logs.                                                                                                |
+| Erreur en générant un PDF sur Vercel (police `Helvetica` introuvable)              | La police Liberation Sans, intégrée dans `pdf-fonts.ts`, doit être utilisée par `voucher.ts` (aucune police standard de pdfkit).                                                                                                                                              |
+| `Failed to load module script … text/html` après un déploiement                    | Onglet resté ouvert sur d'anciens fichiers : recharger avec `Ctrl + Maj + R`.                                                                                                                                                                   |
+| « Ma position » place le bien dans une autre ville                                 | Sur un ordinateur sans GPS, la position est déduite de l'adresse IP. Cliquer sur la carte, ou utiliser un téléphone.                                                                                                                             |
+| La recherche d'un lieu ne répond pas                                               | Nominatim limite le nombre de requêtes : attendre quelques secondes ou saisir les coordonnées.                                                                                                                                                  |
 | Lenteurs avec une base Neon                                                        | La latence réseau multiplie chaque requête. Utiliser la base locale en développement, et héberger l'API dans la même région que Neon. Sur le plan gratuit, la base se met en veille après quelques minutes : la première requête est plus lente. |
 
 ---
@@ -473,6 +576,8 @@ La base est en français, le code en anglais.
 | lot           | `managedByLot` / `quantity` |
 | affectation   | `Assignment`                |
 | sortie        | `Exit`                      |
+| document      | `Document`                  |
+| position      | `AssetPosition`             |
 
 Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs`, `chore`, avec le périmètre entre parenthèses (`feat(web): ...`).
 
@@ -483,6 +588,9 @@ Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs
 - **Sorties** : pas de document de sortie (procès-verbal) imprimable pour l'instant ; la destruction est rangée dans l'état « Réformé ».
 - **Affectations** : un bien affecté ne peut pas encore être consulté « par service » (liste des biens d'un service ou d'un agent) ; l'information se lit bien par bien.
 - **Droits à préciser** : Chef de service, Consultant et Auditeur / Comptable n'ont pour l'instant que la lecture. Les droits du Chef de service sur les affectations de son service restent à définir.
-- **Localisations** : pas de gestion dans l'interface ; on les ajoute en SQL (`INSERT INTO localisation (nom, type, id_parent) ...`). Le cache de l'API reconnaît une nouvelle localisation immédiatement.
-- **HTTPS** : non configuré (usage en réseau local).
+- **Interface** : pas encore adaptée aux téléphones (seul l'affichage empilé sous 1000 px existe) ; la saisie sur mobile reste à travailler.
+- **Sessions** : un jeton JWT reste valable jusqu'à son expiration (8 h), même après un changement de mot de passe.
+- **Fichiers** : sur Vercel, une requête est limitée à environ 4,5 Mo ; un stockage d'objets externe lèverait cette limite.
+- **Inventaire** : pas encore de campagne d'inventaire physique, d'import ou d'export Excel, ni de notifications par e-mail.
+- **HTTPS** : non configuré avec Docker (usage en réseau local) ; Vercel le fournit.
 - **Tests automatisés** : pas encore écrits.
