@@ -14,16 +14,21 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async login({ email, password }: LoginDto) {
-    const user = await this.usersRepository.findOne({
-      where: { email: email.trim().toLowerCase() },
-      relations: { role: true },
-    });
+  async login({ identifier, password }: LoginDto) {
+    // On accepte le nom ou l'adresse e-mail, sans tenir compte de la casse
+    const id = identifier.trim().toLowerCase();
+    const matches = await this.usersRepository
+      .createQueryBuilder('u')
+      .leftJoinAndSelect('u.role', 'role')
+      .where('LOWER(u.email) = :id OR LOWER(u.name) = :id', { id })
+      .getMany();
+    // Un nom partagé par plusieurs comptes est ambigu : on refuse plutôt que de deviner
+    const user = matches.length === 1 ? matches[0] : null;
 
-    // Même message pour un e-mail inconnu et un mauvais mot de passe (pas d'énumération des utilisateurs)
+    // Même message pour un identifiant inconnu et un mauvais mot de passe (pas d'énumération des utilisateurs)
     const isValid = user && (await bcrypt.compare(password, user.passwordHash));
     if (!user || !isValid) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Identifiants incorrects.');
     }
 
     const payload: JwtPayload = {
