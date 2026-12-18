@@ -285,7 +285,7 @@
                 <span class="avatar" aria-hidden="true">{{ initials(agent) }}</span>
                 <strong>{{ agentName(agent) }}</strong>
               </div>
-              <span class="agent-position">{{ agent.position || '—' }}</span>
+              <span class="agent-position">{{ agent.position || '' }}</span>
               <div class="agent-actions">
                 <button type="button" class="btn btn-sm" (click)="openAgentDrawer(agent)">
                   <svg

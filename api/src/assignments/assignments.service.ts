@@ -302,11 +302,11 @@ export class AssignmentsService {
 	}
 
 	private lotSuffix(asset: Asset, quantity: number) {
-		return asset.managedByLot ? ` — ${quantity} unité(s) sur ${asset.quantity}` : '';
+		return asset.managedByLot ? ` ${quantity} unité(s) sur ${asset.quantity}` : '';
 	}
 
 	private reasonSuffix(reason?: string) {
-		return reason ? ` — Motif : ${reason}` : '';
+		return reason ? ` Motif : ${reason}` : '';
 	}
 
 	private addHistory(manager: EntityManager, assetId: number, userId: number, action: string, details: string) {

@@ -213,7 +213,7 @@ export class ExitsService {
           asset.id,
           userId,
           'EXIT_VALIDATED',
-          `Sortie validée : ${REASON_LABELS[exit.reason]}${this.lotSuffix(asset, exit.quantity)} — ${consequence}`,
+          `Sortie validée : ${REASON_LABELS[exit.reason]}${this.lotSuffix(asset, exit.quantity)} - ${consequence}`,
         );
       },
     );
@@ -239,7 +239,7 @@ export class ExitsService {
           asset.id,
           userId,
           'EXIT_REJECTED',
-          `Sortie refusée : ${REASON_LABELS[exit.reason]}${this.lotSuffix(asset, exit.quantity)} — Motif : ${dto.comment}`,
+          `Sortie refusée : ${REASON_LABELS[exit.reason]}${this.lotSuffix(asset, exit.quantity)} - Motif : ${dto.comment}`,
         );
       },
     );
@@ -350,12 +350,12 @@ export class ExitsService {
 
   private lotSuffix(asset: Asset, quantity: number) {
     return asset.managedByLot
-      ? ` — ${quantity} unité(s) sur ${asset.quantity}`
+      ? ` - ${quantity} unité(s) sur ${asset.quantity}`
       : '';
   }
 
   private commentSuffix(comment?: string) {
-    return comment ? ` — ${comment}` : '';
+    return comment ? ` - ${comment}` : '';
   }
 
   private addHistory(

@@ -146,7 +146,7 @@
                   {{ statusOf(row.status).label }} le
                   {{ row.decisionDate | date: 'dd/MM/yyyy' }} par {{ row.decidedByName }}
                   @if (row.decisionComment) {
-                    — {{ row.decisionComment }}
+                    - {{ row.decisionComment }}
                   }
                 </span>
               }

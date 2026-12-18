@@ -332,7 +332,7 @@
                   @if (editing()) {
                     <input id="brand" formControlName="brand" maxlength="100" />
                   } @else {
-                    <div class="value">{{ a?.equipment?.brand || '—' }}</div>
+                    <div class="value">{{ a?.equipment?.brand || '' }}</div>
                   }
                 </div>
                 <div class="field span-2">
@@ -340,7 +340,7 @@
                   @if (editing()) {
                     <input id="model" formControlName="model" maxlength="100" />
                   } @else {
-                    <div class="value">{{ a?.equipment?.model || '—' }}</div>
+                    <div class="value">{{ a?.equipment?.model || '' }}</div>
                   }
                 </div>
                 <div class="field span-2">
@@ -348,7 +348,7 @@
                   @if (editing()) {
                     <input id="serialNumber" formControlName="serialNumber" maxlength="100" />
                   } @else {
-                    <div class="value">{{ a?.equipment?.serialNumber || '—' }}</div>
+                    <div class="value">{{ a?.equipment?.serialNumber || '' }}</div>
                   }
                 </div>
               </div>
@@ -405,7 +405,7 @@
                       maxlength="100"
                     />
                   } @else {
-                    <div class="value">{{ a?.realEstate?.cadastralReference || '—' }}</div>
+                    <div class="value">{{ a?.realEstate?.cadastralReference || '' }}</div>
                   }
                 </div>
                 <div class="field span-6">
