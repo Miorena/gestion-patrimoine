@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { AssetFamily } from '../lookups/enums/asset-family.enum';
+import { State } from '../lookups/entities/state.entity';
 import { EquipmentDto, RealEstateDto } from './dto/create-asset.dto';
 
 // Règles métier vérifiées par le service avant écriture (fonctions pures : aucun accès à la base)
@@ -20,6 +21,15 @@ export const TRACKED_FIELDS = [
   'stateId',
   'locationId',
 ] as const;
+
+// Un état réservé à une famille (par exemple « En stock » pour les équipements) ne s'applique pas à l'autre
+export function assertStateMatchesFamily(state: State, family: AssetFamily) {
+  if (state.family && state.family !== family) {
+    throw new BadRequestException(
+      `L'état « ${state.label} » ne convient pas à ce type de bien.`,
+    );
+  }
+}
 
 export function assertDateNotInFuture(date: string) {
   const today = new Date().toISOString().slice(0, 10);

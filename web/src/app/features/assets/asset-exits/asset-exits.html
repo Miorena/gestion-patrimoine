@@ -11,20 +11,36 @@
     <!-- ===== Situation du bien ===== -->
     <section class="asg-summary">
       @if (alreadyOut()) {
-        <p class="asg-status"><strong>Ce bien est sorti du patrimoine</strong> ({{ asset().state.label }}).</p>
+        <p class="asg-status">
+          <strong>Ce bien est sorti du patrimoine</strong> ({{ asset().state.label }}).
+        </p>
       } @else if (isLot()) {
         <div class="asg-stats">
-          <div><span class="asg-stat-value">{{ s.quantity }}</span><span class="asg-stat-label">Au patrimoine</span></div>
-          <div><span class="asg-stat-value">{{ s.assigned }}</span><span class="asg-stat-label">Affectées</span></div>
-          <div><span class="asg-stat-value">{{ s.pending }}</span><span class="asg-stat-label">En demande</span></div>
-          <div><span class="asg-stat-value">{{ s.available }}</span><span class="asg-stat-label">Pouvant sortir</span></div>
+          <div>
+            <span class="asg-stat-value">{{ s.quantity }}</span
+            ><span class="asg-stat-label">Au patrimoine</span>
+          </div>
+          <div>
+            <span class="asg-stat-value">{{ s.assigned }}</span
+            ><span class="asg-stat-label">Affectées</span>
+          </div>
+          <div>
+            <span class="asg-stat-value">{{ s.pending }}</span
+            ><span class="asg-stat-label">En demande</span>
+          </div>
+          <div>
+            <span class="asg-stat-value">{{ s.available }}</span
+            ><span class="asg-stat-label">Pouvant sortir</span>
+          </div>
         </div>
       } @else {
         <p class="asg-status">
           @if (s.pending > 0) {
             Une demande de sortie est en attente de décision.
           } @else if (s.assigned > 0) {
-            <span class="muted">Ce bien est affecté : restituez-le avant de demander sa sortie.</span>
+            <span class="muted"
+              >Ce bien est affecté : restituez-le avant de demander sa sortie.</span
+            >
           } @else {
             <span class="muted">Ce bien est disponible : sa sortie peut être demandée.</span>
           }
@@ -32,7 +48,12 @@
       }
 
       @if (canRequest() && !alreadyOut()) {
-        <button type="button" class="btn btn-primary btn-sm" [disabled]="!canOpenForm() || requesting()" (click)="open()">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="!canOpenForm() || requesting()"
+          (click)="open()"
+        >
           Demander une sortie
         </button>
       }
@@ -50,7 +71,7 @@
         <div class="field">
           <label for="exit-reason">Motif <span class="req">*</span></label>
           <select id="exit-reason" formControlName="reason">
-            @for (reason of reasons; track reason.value) {
+            @for (reason of reasons(); track reason.value) {
               <option [value]="reason.value">{{ reason.label }}</option>
             }
           </select>
@@ -59,7 +80,13 @@
         @if (isLot()) {
           <div class="field">
             <label for="exit-quantity">Quantité (max. {{ s.available }})</label>
-            <input id="exit-quantity" type="number" min="1" [max]="s.available" formControlName="quantity" />
+            <input
+              id="exit-quantity"
+              type="number"
+              min="1"
+              [max]="s.available"
+              formControlName="quantity"
+            />
             @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
               <small class="error">Saisissez une quantité entre 1 et {{ s.available }}.</small>
             }
@@ -68,7 +95,13 @@
 
         <div class="field">
           <label for="exit-value">Valeur résiduelle</label>
-          <input id="exit-value" type="number" min="0" step="0.01" formControlName="residualValue" />
+          <input
+            id="exit-value"
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="residualValue"
+          />
         </div>
 
         <div class="field">
@@ -77,7 +110,9 @@
         </div>
 
         <div class="asg-form-actions">
-          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="close()">Annuler</button>
+          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="close()">
+            Annuler
+          </button>
           <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
             {{ busy() ? 'Enregistrement…' : 'Envoyer la demande' }}
           </button>
@@ -94,18 +129,22 @@
             <div class="asg-main">
               <strong>
                 {{ reasonLabel(row.reason) }}
-                <span class="badge" [class]="'badge ' + statusOf(row.status).badge">{{ statusOf(row.status).label }}</span>
+                <span class="badge" [class]="'badge ' + statusOf(row.status).badge">{{
+                  statusOf(row.status).label
+                }}</span>
               </strong>
               <span class="muted">
-                Demandée le {{ row.requestDate | date: 'dd/MM/yyyy' }} par {{ row.requestedByName }}
-                · valeur résiduelle {{ row.residualValue | number: '1.2-2' : 'fr' }}
+                Demandée le {{ row.requestDate | date: 'dd/MM/yyyy' }} par
+                {{ row.requestedByName }} · valeur résiduelle
+                {{ row.residualValue | number: '1.2-2' : 'fr' }}
               </span>
               @if (row.comment) {
                 <span>{{ row.comment }}</span>
               }
               @if (row.status !== 'en_attente') {
                 <span class="muted">
-                  {{ statusOf(row.status).label }} le {{ row.decisionDate | date: 'dd/MM/yyyy' }} par {{ row.decidedByName }}
+                  {{ statusOf(row.status).label }} le
+                  {{ row.decisionDate | date: 'dd/MM/yyyy' }} par {{ row.decidedByName }}
                   @if (row.decisionComment) {
                     — {{ row.decisionComment }}
                   }
@@ -117,7 +156,9 @@
             }
             @if (row.status === 'en_attente' && canRequest()) {
               <div class="asg-actions">
-                <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="cancel(row)">Annuler la demande</button>
+                <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="cancel(row)">
+                  Annuler la demande
+                </button>
               </div>
             }
           </li>
