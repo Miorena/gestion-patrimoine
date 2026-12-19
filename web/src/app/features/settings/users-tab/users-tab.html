@@ -1,13 +1,42 @@
-<div class="tab-toolbar">
-  <p class="muted">{{ users().length }} utilisateur(s)</p>
-  @if (!creating()) {
-    <button type="button" class="btn btn-primary" (click)="openForm()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-      Nouvel utilisateur
-    </button>
-  }
+<div class="tab-toolbar users-toolbar">
+  <p class="muted">{{ filteredUsers().length }} utilisateur(s)</p>
+  <div class="users-tools">
+    <input
+      type="search"
+      class="users-search"
+      placeholder="Rechercher un utilisateur…"
+      aria-label="Rechercher un utilisateur"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+    <select
+      aria-label="Filtrer par rôle"
+      [value]="roleFilter()"
+      (change)="roleFilter.set($any($event.target).value)"
+    >
+      <option value="">Tous les rôles</option>
+      @for (role of roles(); track role.id) {
+        <option [value]="role.id">{{ role.label }}</option>
+      }
+    </select>
+    @if (!creating()) {
+      <button type="button" class="btn btn-primary" (click)="openForm()">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Nouvel utilisateur
+      </button>
+    }
+  </div>
 </div>
 
 @if (error(); as message) {
@@ -34,7 +63,12 @@
       </div>
       <div class="field">
         <label for="user-password">Mot de passe <span class="req">*</span></label>
-        <input id="user-password" type="password" formControlName="password" autocomplete="new-password" />
+        <input
+          id="user-password"
+          type="password"
+          formControlName="password"
+          autocomplete="new-password"
+        />
         @if (form.controls.password.touched && form.controls.password.invalid) {
           <small class="error">8 caractères minimum.</small>
         }
@@ -62,57 +96,116 @@
 }
 
 <div class="table-wrap">
-  <table>
+  <table class="users-table">
     <thead>
       <tr>
-        <th>Nom</th>
+        <th>Utilisateur</th>
         <th>Adresse e-mail</th>
         <th>Rôle</th>
+        <th>Statut</th>
+        <th>Dernière connexion</th>
         <th class="actions-col"><span class="sr-only">Actions</span></th>
       </tr>
     </thead>
     <tbody>
-      @for (user of users(); track user.id) {
-        <tr>
+      @for (user of filteredUsers(); track user.id) {
+        <tr [class.is-inactive]="!user.active">
           <td class="strong">
+            <span class="avatar" aria-hidden="true">{{ initials(user.name) }}</span>
             {{ user.name }}
             @if (user.id === currentUserId()) {
               <span class="badge">Vous</span>
             }
           </td>
           <td>{{ user.email }}</td>
-          <td class="role-cell">
-            <select
-              [attr.aria-label]="'Rôle de ' + user.name"
-              [disabled]="user.id === currentUserId()"
-              [title]="user.id === currentUserId() ? 'Vous ne pouvez pas modifier votre propre rôle' : ''"
-              (change)="changeRole(user, $any($event.target).value)"
-            >
-              @for (role of roles(); track role.id) {
-                <option [value]="role.id" [selected]="role.id === user.roleId">{{ role.label }}</option>
-              }
-            </select>
+          <td>
+            <span class="role-badge">{{ user.role }}</span>
           </td>
-          <td class="actions-col">
-            <button type="button" class="icon-btn" title="Modifier le nom et l'adresse e-mail" [attr.aria-label]="'Modifier ' + user.name" (click)="openEdit(user)">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            </button>
+          <td>
+            <span class="badge" [class]="user.active ? 'st-service' : 'st-perdu'">{{
+              user.active ? 'Actif' : 'Désactivé'
+            }}</span>
+          </td>
+          <td class="muted">
+            {{ user.lastLoginAt ? (user.lastLoginAt | date: 'dd/MM/yyyy HH:mm') : 'Jamais' }}
+          </td>
+          <td class="actions-col user-actions">
+            <button type="button" class="btn btn-sm" (click)="openEdit(user)">Modifier</button>
+            <div class="row-menu">
+              <button
+                type="button"
+                class="icon-btn"
+                title="Autres actions"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="menuFor() === user.id"
+                [attr.aria-label]="'Autres actions pour ' + user.name"
+                (click)="toggleMenu(user.id, $event)"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <circle cx="5" cy="12" r="1.8" />
+                  <circle cx="12" cy="12" r="1.8" />
+                  <circle cx="19" cy="12" r="1.8" />
+                </svg>
+              </button>
+              @if (menuFor() === user.id) {
+                <div class="menu" role="menu">
+                  <button type="button" role="menuitem" (click)="sendReset(user)">
+                    Envoyer un lien de réinitialisation
+                  </button>
+                  @if (user.id !== currentUserId()) {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      [class.danger]="user.active"
+                      (click)="toggleActive(user)"
+                    >
+                      {{ user.active ? 'Désactiver le compte' : 'Réactiver le compte' }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           </td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="4" class="empty">{{ loading() ? 'Chargement…' : 'Aucun utilisateur.' }}</td>
+          <td colspan="6" class="empty">{{ loading() ? 'Chargement…' : 'Aucun utilisateur.' }}</td>
         </tr>
       }
     </tbody>
   </table>
 </div>
 
-<p class="settings-note">Un nouveau rôle s'applique à la prochaine connexion de l'utilisateur concerné.</p>
+<section class="role-legend" aria-label="Rôles">
+  <h3>Que peut faire chaque rôle ?</h3>
+  <div class="role-cards">
+    @for (role of roles(); track role.id) {
+      <article class="role-card">
+        <strong>{{ role.label }}</strong>
+        <p>{{ roleHelp[role.label] ?? '' }}</p>
+      </article>
+    }
+  </div>
+</section>
 
 @if (editing(); as user) {
   <div class="dlg-overlay" (click)="closeEdit()">
-    <form class="dlg" [formGroup]="editForm" (ngSubmit)="saveEdit()" role="dialog" aria-modal="true" aria-labelledby="user-edit-title" (click)="$event.stopPropagation()" novalidate>
+    <form
+      class="dlg"
+      [formGroup]="editForm"
+      (ngSubmit)="saveEdit()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="user-edit-title"
+      (click)="$event.stopPropagation()"
+      novalidate
+    >
       <h3 id="user-edit-title">Modifier l'utilisateur</h3>
       @if (editError(); as message) {
         <div class="alert alert-error" role="alert">{{ message }}</div>
@@ -130,11 +223,53 @@
         @if (editForm.controls.email.touched && editForm.controls.email.invalid) {
           <small class="error">Saisissez une adresse e-mail valide.</small>
         }
-        <small class="dlg-hint">C'est l'identifiant de connexion : l'utilisateur devra se connecter avec la nouvelle adresse.</small>
+        <small class="dlg-hint"
+          >Le nom ou l'adresse e-mail permet de se connecter : l'utilisateur devra utiliser la
+          nouvelle valeur.</small
+        >
       </div>
+      <div class="field">
+        <label for="edit-role">Rôle <span class="req">*</span></label>
+        <select id="edit-role" formControlName="roleId">
+          @for (role of roles(); track role.id) {
+            <option [ngValue]="role.id">{{ role.label }}</option>
+          }
+        </select>
+        @if (user.id === currentUserId()) {
+          <small class="dlg-hint">Vous ne pouvez pas modifier votre propre rôle.</small>
+        } @else {
+          <small class="dlg-hint"
+            >Un nouveau rôle s'applique à la prochaine connexion de l'utilisateur.</small
+          >
+        }
+      </div>
+      <section class="user-history" aria-label="Historique du compte">
+        <h4>Historique</h4>
+        @if (history().length) {
+          <ul>
+            @for (entry of history(); track entry.id) {
+              <li>
+                <strong>{{ actionLabels[entry.action] ?? entry.action }}</strong>
+                @if (entry.details) {
+                  <span>{{ entry.details }}</span>
+                }
+                <span class="uh-meta"
+                  >{{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ entry.authorName }}</span
+                >
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="dlg-hint">Aucune modification enregistrée pour ce compte.</p>
+        }
+      </section>
       <div class="dlg-actions">
-        <button type="button" class="btn" [disabled]="saving()" (click)="closeEdit()">Annuler</button>
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+        <button type="button" class="btn" [disabled]="saving()" (click)="closeEdit()">
+          Annuler
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+        </button>
       </div>
     </form>
   </div>

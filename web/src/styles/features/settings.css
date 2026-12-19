@@ -588,3 +588,164 @@ app-settings-page {
     grid-template-columns: 1fr;
   }
 }
+
+/* Historique d'un compte, dans la fenêtre de modification d'un utilisateur */
+.user-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border, #e5e7eb);
+}
+.user-history h4 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.user-history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 11rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.user-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.85rem;
+}
+.user-history .uh-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* ---------- Page « Utilisateurs » : recherche, statut, menu d'actions, légende des rôles ---------- */
+.users-toolbar {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.users-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.users-search {
+  width: 16rem;
+  max-width: 40vw;
+}
+.users-table .avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.6rem;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.users-table tr.is-inactive td {
+  opacity: 0.65;
+}
+.users-table tr.is-inactive td.user-actions {
+  opacity: 1;
+}
+.role-badge {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.users-table .actions-col {
+  width: auto;
+  white-space: nowrap;
+}
+.user-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.row-menu {
+  position: relative;
+}
+.row-menu .menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 15rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.row-menu .menu button {
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+.row-menu .menu button:hover {
+  background: var(--surface-alt);
+}
+.row-menu .menu button.danger {
+  color: var(--danger, #c0392b);
+}
+.role-legend {
+  margin-top: 1.25rem;
+}
+.role-legend h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+.role-card {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.role-card p {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+/* Barre d'outils des utilisateurs : sur une seule ligne (le compteur à gauche, les outils à droite) */
+.users-toolbar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.users-toolbar .users-tools {
+  flex-wrap: nowrap;
+}
+.users-toolbar .users-tools select {
+  width: auto;
+  min-width: 12rem;
+}

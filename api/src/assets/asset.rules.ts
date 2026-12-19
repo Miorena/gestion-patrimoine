@@ -31,6 +31,23 @@ export function assertStateMatchesFamily(state: State, family: AssetFamily) {
   }
 }
 
+// L'équipement se range dans une localisation ; le bien immobilier n'en a pas (sa position est sur la carte)
+export function assertLocationMatchesFamily(
+  family: AssetFamily,
+  locationId: number | null | undefined,
+) {
+  if (family === AssetFamily.EQUIPMENT && !locationId) {
+    throw new BadRequestException(
+      'La localisation est obligatoire pour un équipement.',
+    );
+  }
+  if (family === AssetFamily.REAL_ESTATE && locationId) {
+    throw new BadRequestException(
+      "Un bien immobilier n'a pas de localisation : sa position se règle sur la carte.",
+    );
+  }
+}
+
 export function assertDateNotInFuture(date: string) {
   const today = new Date().toISOString().slice(0, 10);
   if (date > today)

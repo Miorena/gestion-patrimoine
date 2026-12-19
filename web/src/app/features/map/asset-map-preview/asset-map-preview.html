@@ -1,0 +1,24 @@
+<section class="map-preview">
+  @if (position() === undefined) {
+    <p class="muted map-preview-text">Chargement de la position…</p>
+  } @else if (position()) {
+    <div #map class="map-preview-map" aria-label="Aperçu de la position du bien"></div>
+    <div class="map-preview-foot">
+      <div>
+        <strong>Position enregistrée sur la carte</strong>
+        <p class="muted">Remplace la localisation interne, inutile pour un terrain.</p>
+      </div>
+      <button type="button" class="btn btn-sm" (click)="openMap.emit()">Ouvrir la carte</button>
+    </div>
+  } @else {
+    <div class="map-preview-foot">
+      <div>
+        <strong>Aucune position enregistrée</strong>
+        <p class="muted">La position d'un bien immobilier se règle sur la carte.</p>
+      </div>
+      @if (canManage()) {
+        <button type="button" class="btn btn-sm btn-primary" (click)="openMap.emit()">Placer sur la carte</button>
+      }
+    </div>
+  }
+</section>

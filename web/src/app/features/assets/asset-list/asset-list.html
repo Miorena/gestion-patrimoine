@@ -4,7 +4,10 @@
     <div class="list-head">
       <div class="page-title">
         <h1>Liste des biens</h1>
-        <p class="subtitle">{{ total() }} bien(s) enregistré(s)</p>
+        <p class="subtitle">
+          {{ total() }} bien{{ total() > 1 ? 's' : '' }} · valeur totale
+          {{ totalValue() | number: '1.0-0' : 'fr' }} Ar
+        </p>
       </div>
       @if (canCreate) {
         <button
@@ -52,6 +55,22 @@
       </select>
     </div>
 
+    <div class="list-tools">
+      <select [formControl]="sort" aria-label="Trier la liste">
+        @for (option of sortOptions; track option.value) {
+          <option [value]="option.value">Trier : {{ option.label.toLowerCase() }}</option>
+        }
+      </select>
+      <button
+        type="button"
+        class="btn btn-sm"
+        [disabled]="exporting() || total() === 0"
+        (click)="exportCsv()"
+      >
+        {{ exporting() ? 'Export…' : 'Exporter' }}
+      </button>
+    </div>
+
     @if (error(); as message) {
       <div class="alert alert-error list-alert" role="alert">{{ message }}</div>
     }
@@ -79,11 +98,15 @@
             <span class="badge" [class]="stateClass(asset.state.label)">{{
               asset.state.label
             }}</span>
-            <span class="asset-value">{{ asset.acquisitionValue | number: '1.0-0' }}</span>
+            <span class="asset-value"
+              >{{ asset.acquisitionValue | number: '1.0-0' : 'fr' }} Ar</span
+            >
           </span>
         </button>
       } @empty {
-        <p class="empty">{{ loading() ? 'Chargement…' : 'Aucun bien trouvé.' }}</p>
+        <p class="empty">
+          {{ loading() ? 'Chargement…' : 'Aucun bien trouvé.' }}
+        </p>
       }
     </div>
 

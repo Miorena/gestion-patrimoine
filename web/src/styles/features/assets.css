@@ -544,3 +544,19 @@
 .dot-assign {
   background: #6a4bc4;
 }
+
+/* Tri et export, sous les filtres de la liste */
+.list-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+.list-tools select {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}

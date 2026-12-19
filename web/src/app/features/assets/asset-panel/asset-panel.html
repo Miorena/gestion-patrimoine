@@ -201,27 +201,29 @@
                 }
               </div>
 
-              <div class="field span-4">
-                <label for="locationId"
-                  >Localisation
-                  @if (editing()) {
-                    <span class="req">*</span>
-                  }
-                </label>
-                @if (editing()) {
-                  <select id="locationId" formControlName="locationId">
-                    <option [ngValue]="null" disabled>Choisir…</option>
-                    @for (location of lookups()?.locations; track location.id) {
-                      <option [ngValue]="location.id">{{ location.name }}</option>
+              @if (displayFamily() !== 'immobilier') {
+                <div class="field span-4">
+                  <label for="locationId"
+                    >Localisation
+                    @if (editing()) {
+                      <span class="req">*</span>
                     }
-                  </select>
-                  @if (form.controls.locationId.touched && form.controls.locationId.invalid) {
-                    <small class="error">Choisissez une localisation.</small>
+                  </label>
+                  @if (editing()) {
+                    <select id="locationId" formControlName="locationId">
+                      <option [ngValue]="null" disabled>Choisir…</option>
+                      @for (location of locationOptions(); track location.id) {
+                        <option [ngValue]="location.id">{{ location.path }}</option>
+                      }
+                    </select>
+                    @if (form.controls.locationId.touched && form.controls.locationId.invalid) {
+                      <small class="error">Choisissez une localisation.</small>
+                    }
+                  } @else {
+                    <div class="value">{{ locationPath() }}</div>
                   }
-                } @else {
-                  <div class="value">{{ a?.location?.name }}</div>
-                }
-              </div>
+                </div>
+              }
 
               @if (displayFamily() !== 'immobilier') {
                 <div class="field span-3">
@@ -321,6 +323,18 @@
               </div>
             </div>
           </section>
+
+          <!-- Position sur la carte (bien immobilier, en lecture) : colonne de gauche, sous l'acquisition -->
+          @if (!editing() && a && displayFamily() === 'immobilier') {
+            <section class="section">
+              <h3 class="section-title">Position</h3>
+              <app-asset-map-preview
+                [assetId]="a.id"
+                [canManage]="canAssign"
+                (openMap)="tab.set('map')"
+              />
+            </section>
+          }
 
           <!-- Équipement (affiché selon la catégorie) -->
           @if (displayFamily() === 'equipement') {

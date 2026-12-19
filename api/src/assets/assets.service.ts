@@ -20,7 +20,7 @@ import {
   EquipmentDto,
   RealEstateDto,
 } from './dto/create-asset.dto';
-import { ListAssetsQueryDto } from './dto/list-assets-query.dto';
+import { AssetSort, ListAssetsQueryDto } from './dto/list-assets-query.dto';
 import { ListHistoryQueryDto } from './dto/list-history-query.dto';
 import { UpdateAssetDto } from './dto/update-asset.dto';
 import { AssetEquipment } from './entities/asset-equipment.entity';
@@ -31,6 +31,7 @@ import { Asset } from './entities/asset.entity';
 import {
   assertDateNotInFuture,
   assertExtensionMatchesFamily,
+  assertLocationMatchesFamily,
   assertLotConsistency,
   assertStateMatchesFamily,
   IN_SERVICE_LABEL,
@@ -51,47 +52,140 @@ export class AssetsService {
   // Chaque lecture coûte le moins d'allers-retours possible vers la base : la base est distante,
   // donc chaque requête séquentielle ajoute toute la latence réseau au temps de réponse.
 
-  async findAll(query: ListAssetsQueryDto) {
-    const { page, limit, search, categoryId, stateId } = query;
+  // Mêmes filtres pour la page de résultats, le décompte, le total et l'export
+  private applyFilters(
+    qb: SelectQueryBuilder<Asset>,
+    { search, categoryId, stateId }: ListAssetsQueryDto,
+  ) {
+    if (search?.trim()) {
+      // Échappe les jokers LIKE saisis par l'utilisateur
+      const term = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`;
+      qb.andWhere('(asset.designation ILIKE :term OR asset.code ILIKE :term)', {
+        term,
+      });
+    }
+    if (categoryId)
+      qb.andWhere('asset.categoryId = :categoryId', { categoryId });
+    if (stateId) qb.andWhere('asset.stateId = :stateId', { stateId });
+    return qb;
+  }
 
-    // Mêmes filtres pour la page de résultats et pour le décompte total
-    const applyFilters = (qb: SelectQueryBuilder<Asset>) => {
-      if (search?.trim()) {
-        // Échappe les jokers LIKE saisis par l'utilisateur
-        const term = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`;
-        qb.andWhere(
-          '(asset.designation ILIKE :term OR asset.code ILIKE :term)',
-          { term },
-        );
-      }
-      if (categoryId)
-        qb.andWhere('asset.categoryId = :categoryId', { categoryId });
-      if (stateId) qb.andWhere('asset.stateId = :stateId', { stateId });
-      return qb;
-    };
+  // Liste blanche : la clé de tri venant du client n'entre jamais telle quelle dans le SQL
+  private applySort(qb: SelectQueryBuilder<Asset>, sort: AssetSort) {
+    switch (sort) {
+      case 'oldest':
+        return qb.orderBy('asset.id', 'ASC');
+      case 'value_desc':
+        return qb
+          .orderBy('asset.acquisitionValue', 'DESC')
+          .addOrderBy('asset.id', 'DESC');
+      case 'value_asc':
+        return qb
+          .orderBy('asset.acquisitionValue', 'ASC')
+          .addOrderBy('asset.id', 'DESC');
+      case 'name':
+        return qb
+          .orderBy('asset.designation', 'ASC')
+          .addOrderBy('asset.id', 'ASC');
+      default:
+        return qb.orderBy('asset.id', 'DESC');
+    }
+  }
+
+  async findAll(query: ListAssetsQueryDto) {
+    const { page, limit, sort } = query;
 
     // offset/limit (et non skip/take) : les jointures sont toutes de type many-to-one, donc les lignes ne sont jamais dupliquées
     // et TypeORM n'a pas besoin de sa requête supplémentaire « sélection des ids d'abord »
-    const itemsQuery = applyFilters(
+    const itemsQuery = this.applySort(
+      this.applyFilters(
+        this.assetsRepository
+          .createQueryBuilder('asset')
+          .leftJoinAndSelect('asset.category', 'category')
+          .leftJoinAndSelect('asset.state', 'state')
+          .leftJoinAndSelect('asset.location', 'location'),
+        query,
+      ),
+      sort,
+    )
+      .offset((page - 1) * limit)
+      .limit(limit);
+    const countQuery = this.applyFilters(
+      this.assetsRepository.createQueryBuilder('asset'),
+      query,
+    );
+    // Valeur totale des biens qui correspondent aux filtres (affichée en tête de la liste)
+    const sumQuery = this.applyFilters(
       this.assetsRepository
         .createQueryBuilder('asset')
-        .leftJoinAndSelect('asset.category', 'category')
-        .leftJoinAndSelect('asset.state', 'state')
-        .leftJoinAndSelect('asset.location', 'location')
-        .orderBy('asset.id', 'DESC')
-        .offset((page - 1) * limit)
-        .limit(limit),
-    );
-    const countQuery = applyFilters(
-      this.assetsRepository.createQueryBuilder('asset'),
+        .select('COALESCE(SUM(asset.acquisitionValue), 0)', 'total'),
+      query,
     );
 
-    // Les deux requêtes s'exécutent en parallèle : un aller-retour au lieu de trois à la suite
-    const [items, total] = await Promise.all([
+    // Les trois requêtes s'exécutent en parallèle : un seul aller-retour d'attente
+    const [items, total, sum] = await Promise.all([
       itemsQuery.getMany(),
       countQuery.getCount(),
+      sumQuery.getRawOne<{ total: string }>(),
     ]);
-    return { items, total, page, limit };
+    return { items, total, totalValue: Number(sum?.total ?? 0), page, limit };
+  }
+
+  // Export CSV de la liste filtrée (séparateur « ; » et BOM : Excel en français l'ouvre correctement)
+  async exportCsv(query: ListAssetsQueryDto) {
+    const rows = await this.applySort(
+      this.applyFilters(
+        this.assetsRepository
+          .createQueryBuilder('asset')
+          .leftJoinAndSelect('asset.category', 'category')
+          .leftJoinAndSelect('asset.state', 'state')
+          .leftJoinAndSelect('asset.location', 'location'),
+        query,
+      ),
+      query.sort,
+    ).getMany();
+
+    const modes: Record<string, string> = {
+      achat: 'Achat',
+      don_legs: 'Don / legs',
+      transfert_inter_service: 'Transfert inter-service',
+      fabrication_interne: 'Fabrication interne',
+    };
+    // Une cellule qui commence par = + - @ serait lue comme une formule par le tableur : on la neutralise
+    const cell = (value: unknown) => {
+      let text = value === null || value === undefined ? '' : String(value);
+      if (/^[=+\-@]/.test(text)) text = `'${text}`;
+      return /[;"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const header = [
+      'Code',
+      'Désignation',
+      'Catégorie',
+      'État',
+      'Localisation',
+      "Date d'acquisition",
+      "Valeur d'acquisition (Ar)",
+      "Mode d'acquisition",
+      'Quantité',
+    ];
+    const lines = rows.map((a) =>
+      [
+        a.code,
+        a.designation,
+        a.category.label,
+        a.state.label,
+        a.location?.name ?? '',
+        a.acquisitionDate,
+        a.acquisitionValue,
+        modes[a.acquisitionMode] ?? a.acquisitionMode,
+        a.quantity,
+      ]
+        .map(cell)
+        .join(';'),
+    );
+    return (
+      '\uFEFF' + [header.map(cell).join(';'), ...lines].join('\r\n') + '\r\n'
+    );
   }
 
   async findOne(id: number) {
@@ -191,7 +285,9 @@ export class AssetsService {
     const id = await this.dataSource.transaction(async (manager) => {
       const category = await this.getCategory(manager, dto.categoryId);
       const state = await this.getState(manager, dto.stateId);
-      await this.assertLocationExists(manager, dto.locationId);
+      assertLocationMatchesFamily(category.family, dto.locationId);
+      if (dto.locationId)
+        await this.assertLocationExists(manager, dto.locationId);
       assertExtensionMatchesFamily(
         category.family,
         dto.equipment,
@@ -227,7 +323,7 @@ export class AssetsService {
           notes: dto.notes ?? null,
           categoryId: dto.categoryId,
           stateId: dto.stateId,
-          locationId: dto.locationId,
+          locationId: dto.locationId ?? null,
         }),
       );
 
@@ -302,8 +398,14 @@ export class AssetsService {
         }
       }
 
-      if (dto.locationId && dto.locationId !== asset.locationId) {
-        await this.assertLocationExists(manager, dto.locationId);
+      // Équipement : la localisation ne peut pas être retirée. Immobilier : elle n'existe pas.
+      if (currentCategory.family === AssetFamily.REAL_ESTATE) {
+        assertLocationMatchesFamily(currentCategory.family, dto.locationId);
+      } else if (dto.locationId !== undefined) {
+        assertLocationMatchesFamily(currentCategory.family, dto.locationId);
+        if (dto.locationId !== asset.locationId) {
+          await this.assertLocationExists(manager, dto.locationId);
+        }
       }
       assertExtensionMatchesFamily(
         currentCategory.family,

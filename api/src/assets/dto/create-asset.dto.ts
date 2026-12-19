@@ -84,7 +84,10 @@ export class CreateAssetDto {
 
   @IsInt() categoryId: number;
   @IsInt() stateId: number;
-  @IsInt() locationId: number;
+  // Obligatoire pour un équipement, absent pour un bien immobilier (vérifié par le service)
+  @IsOptional()
+  @IsInt()
+  locationId?: number;
 
   // Autorisé uniquement lorsque la famille de la catégorie est 'equipement'
   @IsOptional()

@@ -32,7 +32,9 @@ export class ReworkExits1763500000000 implements MigrationInterface {
       )
     `);
     await queryRunner.query(`CREATE INDEX idx_sortie_bien ON sortie (id_bien)`);
-    await queryRunner.query(`CREATE INDEX idx_sortie_statut ON sortie (statut)`);
+    await queryRunner.query(
+      `CREATE INDEX idx_sortie_statut ON sortie (statut)`,
+    );
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

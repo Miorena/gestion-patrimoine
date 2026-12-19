@@ -31,6 +31,14 @@ export class AuthService {
       throw new UnauthorizedException('Identifiants incorrects.');
     }
 
+    // Le message distinct n'est donné qu'avec le bon mot de passe : il ne révèle rien à un inconnu
+    if (!user.active) {
+      throw new UnauthorizedException(
+        'Ce compte est désactivé. Contactez un administrateur.',
+      );
+    }
+    await this.usersRepository.update(user.id, { lastLoginAt: new Date() });
+
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
@@ -47,7 +55,10 @@ export class AuthService {
       where: { id: userId },
       relations: { role: true },
     });
-    if (!user) throw new UnauthorizedException('User no longer exists');
+    // Un compte désactivé perd l'accès dès que l'application relit son profil
+    if (!user || !user.active) {
+      throw new UnauthorizedException('User no longer exists');
+    }
     return this.toProfile(user);
   }
 

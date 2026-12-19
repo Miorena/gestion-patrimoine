@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -27,6 +28,14 @@ export class AssetsController {
   @Get()
   findAll(@Query() query: ListAssetsQueryDto) {
     return this.assetsService.findAll(query);
+  }
+
+  // Export CSV de la liste (mêmes filtres que la liste) : déclaré avant ':id'
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="biens.csv"')
+  exportCsv(@Query() query: ListAssetsQueryDto) {
+    return this.assetsService.exportCsv(query);
   }
 
   // Historique global (tous les biens) : déclaré avant ':id' pour que "history" ne soit pas lu comme un identifiant

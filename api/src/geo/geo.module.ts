@@ -7,8 +7,8 @@ import { AssetPositionController, MapController } from './geo.controller';
 import { GeoService } from './geo.service';
 
 @Module({
-	imports: [TypeOrmModule.forFeature([AssetPosition, Asset, AssetHistory])],
-	controllers: [AssetPositionController, MapController],
-	providers: [GeoService],
+  imports: [TypeOrmModule.forFeature([AssetPosition, Asset, AssetHistory])],
+  controllers: [AssetPositionController, MapController],
+  providers: [GeoService],
 })
-export class GeoModule { }
+export class GeoModule {}

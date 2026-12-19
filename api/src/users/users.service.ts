@@ -12,6 +12,7 @@ import { PasswordReset } from '../auth/entities/password-reset.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Role } from './entities/role.entity';
+import { UserHistory } from './entities/user-history.entity';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -19,6 +20,8 @@ export class UsersService {
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     @InjectRepository(Role) private readonly rolesRepository: Repository<Role>,
+    @InjectRepository(UserHistory)
+    private readonly historyRepository: Repository<UserHistory>,
   ) {}
 
   async findAll() {
@@ -33,7 +36,7 @@ export class UsersService {
     return this.rolesRepository.find({ order: { id: 'ASC' } });
   }
 
-  async create(dto: CreateUserDto) {
+  async create(dto: CreateUserDto, authorId: number) {
     const email = dto.email.trim().toLowerCase();
     if (await this.usersRepository.existsBy({ email })) {
       throw new ConflictException(
@@ -41,7 +44,7 @@ export class UsersService {
       );
     }
     await this.assertNameAvailable(dto.name);
-    await this.assertRoleExists(dto.roleId);
+    const role = await this.findRole(dto.roleId);
 
     const user = await this.usersRepository
       .save(
@@ -53,12 +56,43 @@ export class UsersService {
         }),
       )
       .catch((error) => this.rethrowIfDuplicate(error));
+    await this.historyRepository.insert({
+      userId: user.id,
+      authorId,
+      action: 'USER_CREATED',
+      details: `Compte créé avec le rôle « ${role.label} »`,
+    });
     return this.findOne(user.id);
   }
 
+  // Journal des modifications d'un compte, du plus récent au plus ancien
+  async history(id: number) {
+    if (!(await this.usersRepository.existsBy({ id }))) {
+      throw new NotFoundException(`Utilisateur ${id} introuvable`);
+    }
+    const rows = await this.historyRepository.find({
+      where: { userId: id },
+      relations: { author: true },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      createdAt: row.createdAt,
+      action: row.action,
+      details: row.details,
+      authorName: row.author.name,
+    }));
+  }
+
   async update(id: number, dto: UpdateUserDto, currentUserId: number) {
-    const user = await this.usersRepository.findOneBy({ id });
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { role: true },
+    });
     if (!user) throw new NotFoundException(`Utilisateur ${id} introuvable`);
+
+    // Lignes écrites dans le journal à la fin, dans la même transaction que la modification
+    const journal: { action: string; details: string }[] = [];
 
     if (dto.roleId !== undefined && dto.roleId !== user.roleId) {
       // Évite qu'un administrateur se retire lui-même ses droits et verrouille l'administration
@@ -67,13 +101,36 @@ export class UsersService {
           'Vous ne pouvez pas modifier votre propre rôle.',
         );
       }
-      await this.assertRoleExists(dto.roleId);
+      const newRole = await this.findRole(dto.roleId);
+      journal.push({
+        action: 'USER_ROLE_CHANGED',
+        details: `Rôle : ${user.role.label} → ${newRole.label}`,
+      });
       user.roleId = dto.roleId;
+    }
+    if (dto.active !== undefined && dto.active !== user.active) {
+      // Évite qu'un administrateur se désactive lui-même et se coupe l'accès
+      if (id === currentUserId) {
+        throw new ForbiddenException(
+          'Vous ne pouvez pas désactiver votre propre compte.',
+        );
+      }
+      journal.push({
+        action: dto.active ? 'USER_REACTIVATED' : 'USER_DEACTIVATED',
+        details: dto.active ? 'Compte réactivé' : 'Compte désactivé',
+      });
+      user.active = dto.active;
     }
     if (dto.name !== undefined) {
       // Le nom sert aussi d'identifiant de connexion : il doit rester unique
       if (dto.name.toLowerCase() !== user.name.toLowerCase()) {
         await this.assertNameAvailable(dto.name, id);
+      }
+      if (dto.name !== user.name) {
+        journal.push({
+          action: 'USER_UPDATED',
+          details: `Nom : ${user.name} → ${dto.name}`,
+        });
       }
       user.name = dto.name;
     }
@@ -89,28 +146,48 @@ export class UsersService {
           'Un utilisateur avec cette adresse e-mail existe déjà.',
         );
       }
+      journal.push({
+        action: 'USER_UPDATED',
+        details: `Adresse e-mail : ${user.email} → ${email}`,
+      });
       user.email = email;
     }
-    if (dto.password !== undefined)
+    if (dto.password !== undefined) {
       user.passwordHash = await bcrypt.hash(dto.password, 10);
-
-    // Mise à jour ciblée des seules colonnes modifiables
-    await this.usersRepository
-      .update(id, {
-        name: user.name,
-        email: user.email,
-        roleId: user.roleId,
-        passwordHash: user.passwordHash,
-      })
-      .catch((error) => this.rethrowIfDuplicate(error));
-    // Les liens de réinitialisation déjà envoyés à l'ancienne adresse ne doivent plus fonctionner
-    if (emailChanged) {
-      await this.usersRepository.manager.update(
-        PasswordReset,
-        { userId: id, usedAt: IsNull() },
-        { usedAt: new Date() },
-      );
+      // Le mot de passe lui-même n'est jamais écrit dans le journal
+      journal.push({
+        action: 'USER_PASSWORD_RESET',
+        details: 'Mot de passe réinitialisé par un administrateur',
+      });
     }
+
+    // Mise à jour ciblée des seules colonnes modifiables, avec le journal, en une seule transaction
+    await this.usersRepository.manager.transaction(async (manager) => {
+      await manager
+        .update(User, id, {
+          name: user.name,
+          email: user.email,
+          roleId: user.roleId,
+          active: user.active,
+          passwordHash: user.passwordHash,
+        })
+        .catch((error) => this.rethrowIfDuplicate(error));
+      // Les liens de réinitialisation déjà envoyés à l'ancienne adresse ne doivent plus fonctionner
+      if (emailChanged) {
+        await manager.update(
+          PasswordReset,
+          { userId: id, usedAt: IsNull() },
+          { usedAt: new Date() },
+        );
+      }
+      for (const entry of journal) {
+        await manager.insert(UserHistory, {
+          userId: id,
+          authorId: currentUserId,
+          ...entry,
+        });
+      }
+    });
     return this.findOne(id);
   }
 
@@ -123,10 +200,10 @@ export class UsersService {
     return this.toView(user);
   }
 
-  private async assertRoleExists(roleId: number) {
-    if (!(await this.rolesRepository.existsBy({ id: roleId }))) {
-      throw new BadRequestException(`Le rôle ${roleId} n'existe pas.`);
-    }
+  private async findRole(roleId: number) {
+    const role = await this.rolesRepository.findOneBy({ id: roleId });
+    if (!role) throw new BadRequestException(`Le rôle ${roleId} n'existe pas.`);
+    return role;
   }
 
   // Le nom sert aussi d'identifiant de connexion : il doit être unique, sans tenir compte de la casse
@@ -160,6 +237,8 @@ export class UsersService {
       email: user.email,
       roleId: user.roleId,
       role: user.role.label,
+      active: user.active,
+      lastLoginAt: user.lastLoginAt,
     };
   }
 }

@@ -27,7 +27,10 @@ export class AuthController {
   @HttpCode(200)
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
     await this.passwordResetService.request(dto.email);
-    return { message: 'Si un compte existe avec cette adresse, un e-mail de réinitialisation vient d\'être envoyé.' };
+    return {
+      message:
+        "Si un compte existe avec cette adresse, un e-mail de réinitialisation vient d'être envoyé.",
+    };
   }
 
   // Page du lien reçu par e-mail : enregistre le nouveau mot de passe

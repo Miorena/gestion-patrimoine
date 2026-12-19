@@ -27,8 +27,12 @@ export class AddDocuments1763700000000 implements MigrationInterface {
         CHECK (type_document = 'piece' OR id_affectation IS NOT NULL)
       )
     `);
-    await queryRunner.query(`CREATE INDEX idx_document_bien ON document (id_bien)`);
-    await queryRunner.query(`CREATE INDEX idx_document_affectation ON document (id_affectation)`);
+    await queryRunner.query(
+      `CREATE INDEX idx_document_bien ON document (id_bien)`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX idx_document_affectation ON document (id_affectation)`,
+    );
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

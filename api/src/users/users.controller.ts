@@ -33,8 +33,14 @@ export class UsersController {
   }
 
   @Post()
-  create(@Body() dto: CreateUserDto) {
-    return this.usersService.create(dto);
+  create(@Body() dto: CreateUserDto, @CurrentUser() user: JwtPayload) {
+    return this.usersService.create(dto, user.sub);
+  }
+
+  // Journal des modifications d'un compte
+  @Get(':id/history')
+  history(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.history(id);
   }
 
   @Patch(':id')

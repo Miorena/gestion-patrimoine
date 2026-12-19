@@ -15,6 +15,7 @@ import { AssetAssignments } from '../asset-assignments/asset-assignments';
 import { AssetDocuments } from '../../documents/asset-documents/asset-documents';
 import { AssetExits } from '../asset-exits/asset-exits';
 import { AssetPosition } from '../../map/asset-position/asset-position';
+import { AssetMapPreview } from '../../map/asset-map-preview/asset-map-preview';
 import { AssetsService } from '../assets.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { errorMessage } from '../../../core/http/http-error';
@@ -39,6 +40,7 @@ export type PanelMode = 'view' | 'edit' | 'create';
     AssetExits,
     AssetDocuments,
     AssetPosition,
+    AssetMapPreview,
   ],
   templateUrl: './asset-panel.html',
 })
@@ -104,6 +106,29 @@ export class AssetPanel {
       (s) => !s.isFinal && (!family || !s.family || s.family === family),
     );
   });
+  // Localisations rangées en arborescence, chacune avec son chemin complet : « Siège 1 › Bâtiment A1 › Bureau 1 »
+  protected readonly locationOptions = computed(() => {
+    const all = this.lookups()?.locations ?? [];
+    const rows: { id: number; path: string }[] = [];
+    const walk = (parentId: number | null, parentPath: string) => {
+      for (const location of all.filter((l) => l.parentId === parentId)) {
+        const path = parentPath ? `${parentPath} › ${location.name}` : location.name;
+        rows.push({ id: location.id, path });
+        walk(location.id, path);
+      }
+    };
+    walk(null, '');
+    return rows;
+  });
+
+  // Chemin complet de la localisation du bien, pour l'affichage en lecture
+  protected readonly locationPath = computed(() => {
+    const id = this.asset()?.locationId;
+    return (
+      this.locationOptions().find((l) => l.id === id)?.path ?? this.asset()?.location?.name ?? ''
+    );
+  });
+
   // « En service » est bloqué tant que l'acquisition n'est pas validée (règle RG04 de l'API)
   protected readonly inServiceLocked = computed(
     () => this.mode() === 'create' || !this.asset()?.acquisitionValidated,
@@ -144,6 +169,7 @@ export class AssetPanel {
 
   constructor() {
     this.form.controls.quantity.disable(); // uniquement pour les lots
+    this.form.controls.locationId.disable(); // activé seulement pour un équipement (voir applyFamily)
 
     // Un lot a une quantité libre, sinon elle vaut toujours 1
     this.form.controls.managedByLot.valueChanges.pipe(takeUntilDestroyed()).subscribe((isLot) => {
@@ -354,14 +380,17 @@ export class AssetPanel {
   // Les groupes désactivés sont ignorés par la validation
   private applyFamily(family: AssetFamily | null) {
     this.family.set(family);
-    const { equipment, realEstate, managedByLot } = this.form.controls;
+    const { equipment, realEstate, managedByLot, locationId } = this.form.controls;
     if (family === 'immobilier') {
       realEstate.enable();
       equipment.disable();
+      locationId.disable(); // pas de localisation interne pour l'immobilier : la position se règle sur la carte
+      locationId.setValue(null);
       managedByLot.setValue(false);
       managedByLot.disable(); // un bien immobilier n'est jamais géré par lot
     } else {
       equipment.enable();
+      locationId.enable();
       realEstate.disable();
       managedByLot.enable();
     }
@@ -381,7 +410,6 @@ export class AssetPanel {
       notes: text(v.notes),
       categoryId: v.categoryId!,
       stateId: v.stateId!,
-      locationId: v.locationId!,
     };
 
     if (this.family() === 'immobilier') {
@@ -393,6 +421,7 @@ export class AssetPanel {
         cadastralReference: text(r.cadastralReference),
       };
     } else {
+      payload.locationId = v.locationId!;
       const e = v.equipment;
       payload.equipment = {
         brand: text(e.brand),

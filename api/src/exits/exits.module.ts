@@ -8,8 +8,8 @@ import { AssetExitsController, ExitsController } from './exits.controller';
 import { ExitsService } from './exits.service';
 
 @Module({
-	imports: [TypeOrmModule.forFeature([Exit, Asset, AssetHistory, State])],
-	controllers: [AssetExitsController, ExitsController],
-	providers: [ExitsService],
+  imports: [TypeOrmModule.forFeature([Exit, Asset, AssetHistory, State])],
+  controllers: [AssetExitsController, ExitsController],
+  providers: [ExitsService],
 })
-export class ExitsModule { }
+export class ExitsModule {}

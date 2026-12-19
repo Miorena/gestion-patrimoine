@@ -7,99 +7,125 @@ import { AssignmentSummary, AssignPayload, GiveBackPayload } from './models/assi
 import { GlobalHistoryEntry, HistoryEntry, HistorySortKey } from './models/history.model';
 import { Lookups } from './models/lookup.model';
 import { Page } from '../../shared/models/page.model';
+
+// Page de biens, avec la valeur totale des biens qui correspondent aux filtres
+export type AssetPage = Page<Asset> & { totalValue: number };
+
+export type AssetSortKey = 'recent' | 'oldest' | 'value_desc' | 'value_asc' | 'name';
 import { ReferencesService } from '../settings/references.service';
 
 export interface AssetFilters {
-	page: number;
-	limit: number;
-	search?: string;
-	categoryId?: number | null;
-	stateId?: number | null;
+  page: number;
+  limit: number;
+  search?: string;
+  categoryId?: number | null;
+  stateId?: number | null;
+  sort?: AssetSortKey;
 }
 
 export interface HistoryFilters {
-	page: number;
-	limit: number;
-	search?: string;
-	action?: string;
-	sort: HistorySortKey;
-	order: 'ASC' | 'DESC';
+  page: number;
+  limit: number;
+  search?: string;
+  action?: string;
+  sort: HistorySortKey;
+  order: 'ASC' | 'DESC';
 }
 
 @Injectable({ providedIn: 'root' })
 export class AssetsService {
-	private readonly http = inject(HttpClient);
-	private readonly url = `${API_URL}/assets`;
-	private readonly references = inject(ReferencesService);
-	constructor() {
-		effect(() => { this.references.version(); this.resetLookups(); });
-	}
-	private resetLookups() {
-		this.lookups$ = undefined;
-	}
+  private readonly http = inject(HttpClient);
+  private readonly url = `${API_URL}/assets`;
+  private readonly references = inject(ReferencesService);
+  constructor() {
+    effect(() => {
+      this.references.version();
+      this.resetLookups();
+    });
+  }
+  private resetLookups() {
+    this.lookups$ = undefined;
+  }
 
-	// Les listes de référence (catégories, états, localisations) changent rarement : chargées une fois, puis réutilisées
-	private lookups$?: Observable<Lookups>;
+  // Les listes de référence (catégories, états, localisations) changent rarement : chargées une fois, puis réutilisées
+  private lookups$?: Observable<Lookups>;
 
-	lookups() {
-		return (this.lookups$ ??= this.http.get<Lookups>(`${API_URL}/lookups`).pipe(shareReplay(1)));
-	}
+  lookups() {
+    return (this.lookups$ ??= this.http.get<Lookups>(`${API_URL}/lookups`).pipe(shareReplay(1)));
+  }
 
-	list(filters: AssetFilters) {
-		let params = new HttpParams().set('page', filters.page).set('limit', filters.limit);
-		if (filters.search) params = params.set('search', filters.search);
-		if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
-		if (filters.stateId) params = params.set('stateId', filters.stateId);
-		return this.http.get<Page<Asset>>(this.url, { params });
-	}
+  list(filters: AssetFilters) {
+    let params = new HttpParams().set('page', filters.page).set('limit', filters.limit);
+    if (filters.search) params = params.set('search', filters.search);
+    if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
+    if (filters.stateId) params = params.set('stateId', filters.stateId);
+    if (filters.sort) params = params.set('sort', filters.sort);
+    return this.http.get<AssetPage>(this.url, { params });
+  }
 
-	get(id: number) {
-		return this.http.get<Asset>(`${this.url}/${id}`);
-	}
+  // Export CSV de la liste filtrée (fichier reçu en blob, puis téléchargé par la page)
+  exportCsv(filters: Omit<AssetFilters, 'page' | 'limit'>) {
+    let params = new HttpParams();
+    if (filters.search) params = params.set('search', filters.search);
+    if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
+    if (filters.stateId) params = params.set('stateId', filters.stateId);
+    if (filters.sort) params = params.set('sort', filters.sort);
+    return this.http.get(`${this.url}/export`, { params, responseType: 'blob' });
+  }
 
-	history(id: number) {
-		return this.http.get<HistoryEntry[]>(`${this.url}/${id}/history`);
-	}
+  get(id: number) {
+    return this.http.get<Asset>(`${this.url}/${id}`);
+  }
 
-	// Historique de tous les biens (page « Historique » du menu)
-	globalHistory(filters: HistoryFilters) {
-		let params = new HttpParams()
-			.set('page', filters.page)
-			.set('limit', filters.limit)
-			.set('sort', filters.sort)
-			.set('order', filters.order);
-		if (filters.search) params = params.set('search', filters.search);
-		if (filters.action) params = params.set('action', filters.action);
-		return this.http.get<Page<GlobalHistoryEntry>>(`${this.url}/history`, { params });
-	}
+  history(id: number) {
+    return this.http.get<HistoryEntry[]>(`${this.url}/${id}/history`);
+  }
 
-	create(payload: AssetPayload) {
-		return this.http.post<Asset>(this.url, payload);
-	}
+  // Historique de tous les biens (page « Historique » du menu)
+  globalHistory(filters: HistoryFilters) {
+    let params = new HttpParams()
+      .set('page', filters.page)
+      .set('limit', filters.limit)
+      .set('sort', filters.sort)
+      .set('order', filters.order);
+    if (filters.search) params = params.set('search', filters.search);
+    if (filters.action) params = params.set('action', filters.action);
+    return this.http.get<Page<GlobalHistoryEntry>>(`${this.url}/history`, { params });
+  }
 
-	update(id: number, payload: Partial<AssetPayload>) {
-		return this.http.patch<Asset>(`${this.url}/${id}`, payload);
-	}
+  create(payload: AssetPayload) {
+    return this.http.post<Asset>(this.url, payload);
+  }
 
-	validateAcquisition(id: number) {
-		return this.http.post<Asset>(`${this.url}/${id}/validate-acquisition`, {});
-	}
+  update(id: number, payload: Partial<AssetPayload>) {
+    return this.http.patch<Asset>(`${this.url}/${id}`, payload);
+  }
 
-	// ----- Affectations -----
+  validateAcquisition(id: number) {
+    return this.http.post<Asset>(`${this.url}/${id}/validate-acquisition`, {});
+  }
 
-	assignments(assetId: number) {
-		return this.http.get<AssignmentSummary>(`${this.url}/${assetId}/assignments`);
-	}
+  // ----- Affectations -----
 
-	assign(assetId: number, payload: AssignPayload) {
-		return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments`, payload);
-	}
+  assignments(assetId: number) {
+    return this.http.get<AssignmentSummary>(`${this.url}/${assetId}/assignments`);
+  }
 
-	transfer(assetId: number, assignmentId: number, payload: AssignPayload) {
-		return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments/${assignmentId}/transfer`, payload);
-	}
+  assign(assetId: number, payload: AssignPayload) {
+    return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments`, payload);
+  }
 
-	giveBack(assetId: number, assignmentId: number, payload: GiveBackPayload) {
-		return this.http.post<AssignmentSummary>(`${this.url}/${assetId}/assignments/${assignmentId}/return`, payload);
-	}
+  transfer(assetId: number, assignmentId: number, payload: AssignPayload) {
+    return this.http.post<AssignmentSummary>(
+      `${this.url}/${assetId}/assignments/${assignmentId}/transfer`,
+      payload,
+    );
+  }
+
+  giveBack(assetId: number, assignmentId: number, payload: GiveBackPayload) {
+    return this.http.post<AssignmentSummary>(
+      `${this.url}/${assetId}/assignments/${assignmentId}/return`,
+      payload,
+    );
+  }
 }

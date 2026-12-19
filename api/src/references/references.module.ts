@@ -8,8 +8,8 @@ import { ReferencesController } from './references.controller';
 import { ReferencesService } from './references.service';
 
 @Module({
-	imports: [TypeOrmModule.forFeature([Category, State, Location, Asset])],
-	controllers: [ReferencesController],
-	providers: [ReferencesService],
+  imports: [TypeOrmModule.forFeature([Category, State, Location, Asset])],
+  controllers: [ReferencesController],
+  providers: [ReferencesService],
 })
-export class ReferencesModule { }
+export class ReferencesModule {}

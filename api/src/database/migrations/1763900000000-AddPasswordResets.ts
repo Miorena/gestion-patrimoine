@@ -17,7 +17,9 @@ export class AddPasswordResets1763900000000 implements MigrationInterface {
         cree_le        TIMESTAMPTZ NOT NULL DEFAULT now()
       )
     `);
-    await queryRunner.query(`CREATE INDEX idx_reinit_utilisateur ON reinitialisation_mdp (id_utilisateur)`);
+    await queryRunner.query(
+      `CREATE INDEX idx_reinit_utilisateur ON reinitialisation_mdp (id_utilisateur)`,
+    );
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {

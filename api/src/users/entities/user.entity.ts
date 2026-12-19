@@ -27,6 +27,13 @@ export class User {
   @Column({ name: 'id_role' })
   roleId: number;
 
+  // Un compte désactivé ne peut plus se connecter (ses actions passées restent dans l'historique)
+  @Column({ name: 'actif', default: true })
+  active: boolean;
+
+  @Column({ name: 'derniere_connexion', type: 'timestamptz', nullable: true })
+  lastLoginAt: Date | null;
+
   @ManyToOne(() => Role, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'id_role' })
   role: Role;

@@ -75,11 +75,12 @@ export class Asset {
   @JoinColumn({ name: 'id_etat' })
   state: State;
 
-  @Column({ name: 'id_localisation' })
-  locationId: number;
-  @ManyToOne(() => Location, { nullable: false, onDelete: 'RESTRICT' })
+  // Nul pour un bien immobilier : sa position se règle sur la carte, pas par une localisation interne
+  @Column({ name: 'id_localisation', type: 'int', nullable: true })
+  locationId: number | null;
+  @ManyToOne(() => Location, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'id_localisation' })
-  location: Location;
+  location: Location | null;
 
   // Extension : une seule des deux existe, selon category.family
   @OneToOne(() => AssetEquipment, (extension) => extension.asset)

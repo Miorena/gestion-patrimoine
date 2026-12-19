@@ -1,36 +1,75 @@
 <section class="ref">
   <p class="muted">
-    Valeurs proposées dans les listes déroulantes de l'application, triées automatiquement par ordre alphabétique.
-    Une valeur déjà utilisée par des biens ne peut pas être supprimée.
+    Valeurs proposées dans les listes déroulantes de l'application, triées automatiquement par ordre
+    alphabétique. Une valeur déjà utilisée par des biens ne peut pas être supprimée.
   </p>
 
   <nav class="tabs ref-tabs" role="tablist" aria-label="Référentiels">
-    <button type="button" role="tab" class="tab" [class.active]="section() === 'categories'" [attr.aria-selected]="section() === 'categories'" (click)="show('categories')">
-      Catégories @if (data(); as d) { <span class="ref-count">{{ d.categories.length }}</span> }
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="section() === 'categories'"
+      [attr.aria-selected]="section() === 'categories'"
+      (click)="show('categories')"
+    >
+      Catégories
+      @if (data(); as d) {
+        <span class="ref-count">{{ d.categories.length }}</span>
+      }
     </button>
-    <button type="button" role="tab" class="tab" [class.active]="section() === 'states'" [attr.aria-selected]="section() === 'states'" (click)="show('states')">
-      États @if (data(); as d) { <span class="ref-count">{{ d.states.length }}</span> }
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="section() === 'states'"
+      [attr.aria-selected]="section() === 'states'"
+      (click)="show('states')"
+    >
+      États
+      @if (data(); as d) {
+        <span class="ref-count">{{ d.states.length }}</span>
+      }
     </button>
-    <button type="button" role="tab" class="tab" [class.active]="section() === 'locations'" [attr.aria-selected]="section() === 'locations'" (click)="show('locations')">
-      Localisations @if (data(); as d) { <span class="ref-count">{{ d.locations.length }}</span> }
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.active]="section() === 'locations'"
+      [attr.aria-selected]="section() === 'locations'"
+      (click)="show('locations')"
+    >
+      Localisations
+      @if (data(); as d) {
+        <span class="ref-count">{{ d.locations.length }}</span>
+      }
     </button>
   </nav>
 
   <div class="ref-toolbar">
-    <p class="muted">{{ count() }} valeur(s)</p>
-    @if (section() === 'locations') {
-      <div class="ref-tools">
-        <input type="search" class="ref-search" placeholder="Rechercher un lieu…" aria-label="Rechercher une localisation" [value]="query()" (input)="onSearch($any($event.target).value)" />
-        @if (!query().trim()) {
-          <button type="button" class="btn" (click)="expandAll()">Tout déplier</button>
-          <button type="button" class="btn" (click)="collapseAll()">Tout replier</button>
-        }
-      </div>
+    <p class="muted">
+      {{ count() }} valeur(s)
+      @if (section() === 'locations') {
+        · tout est visible d'un coup d'œil, chaque niveau est contenu dans le précédent
+      }
+    </p>
+    @if (section() !== 'locations') {
+      <button type="button" class="btn btn-primary" [disabled]="!data()" (click)="openAdd()">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        {{ meta[section()].add }}
+      </button>
     }
-    <button type="button" class="btn btn-primary" [disabled]="!data()" (click)="openAdd()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      {{ meta[section()].add }}
-    </button>
   </div>
 
   @if (error(); as message) {
@@ -42,91 +81,374 @@
   }
 
   @if (data(); as d) {
-    <ul class="ref-list">
-      @switch (section()) {
-        @case ('categories') {
-          @for (item of d.categories; track item.id) {
-            <li class="ref-row">
-              <span class="ref-label">{{ item.label }}</span>
-              <span class="ref-meta"><span class="ref-chip">{{ familyLabel(item.family) }}</span> {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span>
-              <span class="ref-actions">
-                <button type="button" class="icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + item.label" (click)="openEdit(item.id)">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-                <button type="button" class="icon-btn icon-danger" [disabled]="item.usage > 0" [title]="item.usage > 0 ? 'Utilisée par des biens : suppression impossible' : 'Supprimer'" [attr.aria-label]="'Supprimer ' + item.label" (click)="askDelete('categories', item.id, item.label)">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                </button>
-              </span>
-            </li>
-          } @empty {
-            <li class="ref-empty">{{ meta.categories.empty }}</li>
+    @if (section() !== 'locations') {
+      <ul class="ref-list">
+        @switch (section()) {
+          @case ('categories') {
+            @for (item of d.categories; track item.id) {
+              <li class="ref-row">
+                <span class="ref-label">{{ item.label }}</span>
+                <span class="ref-meta"
+                  ><span class="ref-chip">{{ familyLabel(item.family) }}</span>
+                  {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span
+                >
+                <span class="ref-actions">
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Modifier"
+                    [attr.aria-label]="'Modifier ' + item.label"
+                    (click)="openEdit(item.id)"
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn icon-danger"
+                    [disabled]="item.usage > 0"
+                    [title]="
+                      item.usage > 0
+                        ? 'Utilisée par des biens : suppression impossible'
+                        : 'Supprimer'
+                    "
+                    [attr.aria-label]="'Supprimer ' + item.label"
+                    (click)="askDelete('categories', item.id, item.label)"
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4h8v2" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                      <path d="M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
+                </span>
+              </li>
+            } @empty {
+              <li class="ref-empty">{{ meta.categories.empty }}</li>
+            }
+          }
+          @case ('states') {
+            @for (item of d.states; track item.id) {
+              <li class="ref-row">
+                <span class="ref-label">{{ item.label }}</span>
+                <span class="ref-meta">
+                  @if (item.locked) {
+                    <span class="ref-chip ref-chip-lock">Système</span>
+                  }
+                  {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
+                </span>
+                <span class="ref-actions">
+                  @if (item.locked) {
+                    <span
+                      class="muted ref-locked"
+                      title="Cet état est utilisé par le fonctionnement de l'application : il ne peut être ni renommé ni supprimé."
+                      >Verrouillé</span
+                    >
+                  } @else {
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      title="Modifier"
+                      [attr.aria-label]="'Modifier ' + item.label"
+                      (click)="openEdit(item.id)"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn icon-danger"
+                      [disabled]="item.usage > 0"
+                      [title]="
+                        item.usage > 0
+                          ? 'Utilisé par des biens : suppression impossible'
+                          : 'Supprimer'
+                      "
+                      [attr.aria-label]="'Supprimer ' + item.label"
+                      (click)="askDelete('states', item.id, item.label)"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="M19 6l-1 14H6L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  }
+                </span>
+              </li>
+            } @empty {
+              <li class="ref-empty">{{ meta.states.empty }}</li>
+            }
           }
         }
-        @case ('states') {
-          @for (item of d.states; track item.id) {
-            <li class="ref-row">
-              <span class="ref-label">{{ item.label }}</span>
-              <span class="ref-meta">
-                @if (item.locked) { <span class="ref-chip ref-chip-lock">Système</span> }
-                {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}
-              </span>
+      </ul>
+    } @else {
+      <div class="plan-legend" aria-label="Types de lieux">
+        <span class="plan-chip pc-site">Site</span>
+        <span class="plan-chip pc-batiment">Bâtiment</span>
+        <span class="plan-chip pc-bureau">Bureau</span>
+        <span class="plan-chip pc-salle">Salle</span>
+      </div>
+
+      <div class="plan-grid">
+        @for (site of plan(); track site.loc.id) {
+          <article class="plan-site">
+            <header class="plan-head">
+              <div>
+                <span class="plan-name">{{ site.loc.name }}</span>
+                <span class="plan-kind"
+                  >{{ typeLabels[site.loc.type] ?? site.loc.type }} ·
+                  {{ plural(site.loc.usage) }}</span
+                >
+              </div>
               <span class="ref-actions">
-                @if (item.locked) {
-                  <span class="muted ref-locked" title="Cet état est utilisé par le fonctionnement de l'application : il ne peut être ni renommé ni supprimé.">Verrouillé</span>
-                } @else {
-                  <button type="button" class="icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + item.label" (click)="openEdit(item.id)">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  </button>
-                  <button type="button" class="icon-btn icon-danger" [disabled]="item.usage > 0" [title]="item.usage > 0 ? 'Utilisé par des biens : suppression impossible' : 'Supprimer'" [attr.aria-label]="'Supprimer ' + item.label" (click)="askDelete('states', item.id, item.label)">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Modifier"
+                  [attr.aria-label]="'Modifier ' + site.loc.name"
+                  (click)="openEdit(site.loc.id)"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn icon-danger"
+                  [disabled]="site.loc.usage > 0 || site.loc.children > 0"
+                  [title]="
+                    site.loc.usage > 0
+                      ? 'Utilisé par des biens : suppression impossible'
+                      : site.loc.children > 0
+                        ? 'Contient d\'autres lieux : suppression impossible'
+                        : 'Supprimer'
+                  "
+                  [attr.aria-label]="'Supprimer ' + site.loc.name"
+                  (click)="askDelete('locations', site.loc.id, site.loc.name)"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 6h18" />
+                    <path d="M8 6V4h8v2" />
+                    <path d="M19 6l-1 14H6L5 6" />
+                    <path d="M10 11v6M14 11v6" />
+                  </svg>
+                </button>
+              </span>
+            </header>
+
+            @if (site.direct.length > 0) {
+              <div class="plan-rooms">
+                @for (room of site.direct; track room.id) {
+                  <button
+                    type="button"
+                    class="plan-chip"
+                    [class]="'plan-chip pc-' + room.type"
+                    [title]="'Modifier ' + room.name"
+                    (click)="openEdit(room.id)"
+                  >
+                    {{ room.name }} · {{ plural(room.usage) }}
                   </button>
                 }
-              </span>
-            </li>
-          } @empty {
-            <li class="ref-empty">{{ meta.states.empty }}</li>
-          }
-        }
-        @case ('locations') {
-          @for (item of visibleRows(); track item.id) {
-            <li class="ref-row">
-              <span class="ref-label" [style.padding-left.rem]="item.depth * 1.5">
-                @if (item.children > 0 && !query().trim()) {
-                  <button type="button" class="ref-toggle" [attr.aria-expanded]="!collapsed().has(item.id)" [attr.aria-label]="(collapsed().has(item.id) ? 'Déplier ' : 'Replier ') + item.name" (click)="toggle(item.id)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" [class.ref-open]="!collapsed().has(item.id)"><path d="M9 6l6 6-6 6"/></svg>
+              </div>
+            }
+
+            @for (building of site.buildings; track building.loc.id) {
+              <section class="plan-building">
+                <header class="plan-head">
+                  <div>
+                    <span class="plan-name">{{ building.loc.name }}</span>
+                    <span class="plan-kind">{{
+                      typeLabels[building.loc.type] ?? building.loc.type
+                    }}</span>
+                  </div>
+                  <span class="ref-actions">
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      title="Modifier"
+                      [attr.aria-label]="'Modifier ' + building.loc.name"
+                      (click)="openEdit(building.loc.id)"
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn icon-danger"
+                      [disabled]="building.loc.usage > 0 || building.loc.children > 0"
+                      [title]="
+                        building.loc.usage > 0
+                          ? 'Utilisé par des biens : suppression impossible'
+                          : building.loc.children > 0
+                            ? 'Contient d\'autres lieux : suppression impossible'
+                            : 'Supprimer'
+                      "
+                      [attr.aria-label]="'Supprimer ' + building.loc.name"
+                      (click)="askDelete('locations', building.loc.id, building.loc.name)"
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="M19 6l-1 14H6L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  </span>
+                </header>
+                <div class="plan-rooms">
+                  @for (room of building.rooms; track room.id) {
+                    <button
+                      type="button"
+                      class="plan-chip"
+                      [class]="'plan-chip pc-' + room.type"
+                      [title]="'Modifier ' + room.name"
+                      (click)="openEdit(room.id)"
+                    >
+                      {{ room.name }} · {{ plural(room.usage) }}
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="plan-add"
+                    (click)="openAddIn(building.loc.id, 'bureau')"
+                  >
+                    + Bureau
                   </button>
-                } @else {
-                  <span class="ref-toggle-gap" aria-hidden="true"></span>
-                }
-                {{ item.name }}
-                @if (item.children > 0) { <span class="ref-sub">{{ item.children }}</span> }
-              </span>
-              <span class="ref-meta"><span class="ref-chip">{{ typeLabels[item.type] ?? item.type }}</span> {{ item.usage }} bien{{ item.usage > 1 ? 's' : '' }}</span>
-              <span class="ref-actions">
-                <button type="button" class="icon-btn" title="Ajouter un lieu dans « {{ item.name }} »" [attr.aria-label]="'Ajouter un lieu dans ' + item.name" (click)="openAdd(item.id)">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
-                <button type="button" class="icon-btn" title="Modifier" [attr.aria-label]="'Modifier ' + item.name" (click)="openEdit(item.id)">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-                <button type="button" class="icon-btn icon-danger" [disabled]="item.usage > 0 || item.children > 0" [title]="item.usage > 0 ? 'Utilisée par des biens : suppression impossible' : item.children > 0 ? 'Contient d\'autres localisations : suppression impossible' : 'Supprimer'" [attr.aria-label]="'Supprimer ' + item.name" (click)="askDelete('locations', item.id, item.name)">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                </button>
-              </span>
-            </li>
-          } @empty {
-            <li class="ref-empty">{{ query().trim() ? 'Aucun lieu ne correspond à la recherche.' : meta.locations.empty }}</li>
-          }
+                  <button
+                    type="button"
+                    class="plan-add"
+                    (click)="openAddIn(building.loc.id, 'salle')"
+                  >
+                    + Salle
+                  </button>
+                </div>
+              </section>
+            }
+
+            <button
+              type="button"
+              class="plan-add plan-add-wide"
+              (click)="openAddIn(site.loc.id, 'batiment')"
+            >
+              + Ajouter un bâtiment
+            </button>
+          </article>
+        } @empty {
+          <p class="ref-empty">{{ meta.locations.empty }}</p>
         }
-      }
-    </ul>
+
+        <button type="button" class="plan-new-site" (click)="openAddIn(null, 'site')">
+          <span aria-hidden="true">+</span> Ajouter un site
+        </button>
+      </div>
+    }
   }
 
   <!-- ===== Fenêtre d'ajout / de modification ===== -->
   @if (dialog(); as current) {
     <div class="dlg-overlay" (click)="closeDialog()">
-      <form class="dlg" role="dialog" aria-modal="true" aria-labelledby="ref-dlg-title" (ngSubmit)="save()" (click)="$event.stopPropagation()" novalidate>
-        <h3 id="ref-dlg-title">{{ current.mode === 'add' ? meta[section()].addTitle : meta[section()].editTitle }}</h3>
+      <form
+        class="dlg"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ref-dlg-title"
+        (ngSubmit)="save()"
+        (click)="$event.stopPropagation()"
+        novalidate
+      >
+        <h3 id="ref-dlg-title">
+          {{ current.mode === 'add' ? meta[section()].addTitle : meta[section()].editTitle }}
+        </h3>
 
         @if (dialogError(); as message) {
           <div class="alert alert-error" role="alert">{{ message }}</div>
@@ -134,7 +456,14 @@
 
         <div class="field">
           <label for="ref-label">{{ meta[section()].label }} <span class="req">*</span></label>
-          <input id="ref-label" name="fLabel" [(ngModel)]="fLabel" maxlength="150" autocomplete="off" autofocus />
+          <input
+            id="ref-label"
+            name="fLabel"
+            [(ngModel)]="fLabel"
+            maxlength="150"
+            autocomplete="off"
+            autofocus
+          />
           @if (submitted() && !fLabel.trim()) {
             <small class="error">Ce champ est obligatoire.</small>
           }
@@ -143,13 +472,22 @@
         @if (section() === 'categories') {
           <div class="field">
             <label for="ref-family">Famille</label>
-            <select id="ref-family" name="fFamily" [(ngModel)]="fFamily" [disabled]="current.mode === 'edit'">
+            <select
+              id="ref-family"
+              name="fFamily"
+              [(ngModel)]="fFamily"
+              [disabled]="current.mode === 'edit'"
+            >
               @for (family of data()?.families ?? []; track family) {
                 <option [value]="family">{{ familyLabel(family) }}</option>
               }
             </select>
             <small class="dlg-hint">
-              {{ current.mode === 'edit' ? 'La famille ne peut pas être modifiée : elle détermine les champs de la fiche du bien.' : 'Elle détermine les champs de la fiche du bien.' }}
+              {{
+                current.mode === 'edit'
+                  ? 'La famille ne peut pas être modifiée : elle détermine les champs de la fiche du bien.'
+                  : 'Elle détermine les champs de la fiche du bien.'
+              }}
             </small>
           </div>
         }
@@ -163,7 +501,10 @@
                 <option [ngValue]="parent.id">{{ parent.path }}</option>
               }
             </select>
-            <small class="dlg-hint">Le lieu qui contient celui-ci, par exemple le bâtiment d'un bureau. « Aucun » pour un site.</small>
+            <small class="dlg-hint"
+              >Le lieu qui contient celui-ci, par exemple le bâtiment d'un bureau. « Aucun » pour un
+              site.</small
+            >
           </div>
           <div class="field">
             <label for="ref-type">Type</label>
@@ -176,7 +517,9 @@
         }
 
         <div class="dlg-actions">
-          <button type="button" class="btn" [disabled]="busy()" (click)="closeDialog()">Annuler</button>
+          <button type="button" class="btn" [disabled]="busy()" (click)="closeDialog()">
+            Annuler
+          </button>
           <button type="submit" class="btn btn-primary" [disabled]="busy()">
             {{ busy() ? 'Enregistrement…' : current.mode === 'add' ? 'Ajouter' : 'Enregistrer' }}
           </button>
@@ -188,12 +531,27 @@
   <!-- ===== Confirmation de suppression ===== -->
   @if (pending(); as target) {
     <div class="dlg-overlay" (click)="cancelDelete()">
-      <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="ref-confirm-title" (click)="$event.stopPropagation()">
+      <div
+        class="dlg"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="ref-confirm-title"
+        (click)="$event.stopPropagation()"
+      >
         <h3 id="ref-confirm-title">Supprimer cette valeur ?</h3>
-        <p class="dlg-text"><strong>{{ target.name }}</strong> sera définitivement retirée de la liste.</p>
+        <p class="dlg-text">
+          <strong>{{ target.name }}</strong> sera définitivement retirée de la liste.
+        </p>
         <div class="dlg-actions">
           <button type="button" class="btn" (click)="cancelDelete()">Annuler</button>
-          <button type="button" class="btn dlg-danger" [disabled]="busy()" (click)="confirmDelete()">Supprimer</button>
+          <button
+            type="button"
+            class="btn dlg-danger"
+            [disabled]="busy()"
+            (click)="confirmDelete()"
+          >
+            Supprimer
+          </button>
         </div>
       </div>
     </div>
