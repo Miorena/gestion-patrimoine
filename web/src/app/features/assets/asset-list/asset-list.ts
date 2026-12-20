@@ -45,7 +45,9 @@ export class AssetList {
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly categoryId = new FormControl<number | null>(null);
   protected readonly stateId = new FormControl<number | null>(null);
-  protected readonly sort = new FormControl<AssetSortKey>('recent', { nonNullable: true });
+  protected readonly sort = new FormControl<AssetSortKey>('recent', {
+    nonNullable: true,
+  });
   protected readonly sortOptions: { value: AssetSortKey; label: string }[] = [
     { value: 'recent', label: "Plus récents d'abord" },
     { value: 'oldest', label: "Plus anciens d'abord" },
@@ -193,29 +195,43 @@ export class AssetList {
   }
 
   private load() {
-    this.loading.set(true);
-    this.assetsService
-      .list({
-        page: this.page(),
-        limit: this.pageSize(),
-        ...this.currentFilters(),
-      })
-      .subscribe({
-        next: (result) => {
-          this.assets.set(result.items);
-          this.total.set(result.total);
-          this.totalValue.set(result.totalValue);
-          this.error.set(null);
-          this.loading.set(false);
-          // À l'arrivée, la première ligne est affichée dans le panneau
-          if (this.selectedId() === null && this.mode() === 'view' && result.items.length > 0) {
-            this.selectedId.set(result.items[0].id);
-          }
-        },
-        error: (error) => {
-          this.error.set(errorMessage(error));
-          this.loading.set(false);
-        },
-      });
+    const filters = {
+      page: this.page(),
+      limit: this.pageSize(),
+      ...this.currentFilters(),
+    };
+
+    // Données déjà vues : on les affiche tout de suite, puis on les rafraîchit en arrière-plan
+    const cached = this.assetsService.cachedList(filters);
+    if (cached) {
+      this.assets.set(cached.items);
+      this.total.set(cached.total);
+      this.totalValue.set(cached.totalValue);
+      this.error.set(null);
+      this.loading.set(false);
+      if (this.selectedId() === null && this.mode() === 'view' && cached.items.length > 0) {
+        this.selectedId.set(cached.items[0].id);
+      }
+    } else {
+      this.loading.set(true);
+    }
+
+    this.assetsService.list(filters).subscribe({
+      next: (result) => {
+        this.assets.set(result.items);
+        this.total.set(result.total);
+        this.totalValue.set(result.totalValue);
+        this.error.set(null);
+        this.loading.set(false);
+        // À l'arrivée, la première ligne est affichée dans le panneau
+        if (this.selectedId() === null && this.mode() === 'view' && result.items.length > 0) {
+          this.selectedId.set(result.items[0].id);
+        }
+      },
+      error: (error) => {
+        this.error.set(errorMessage(error));
+        this.loading.set(false);
+      },
+    });
   }
 }

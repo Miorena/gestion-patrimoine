@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, effect } from '@angular/core';
-import { Observable, shareReplay } from 'rxjs';
+import { Observable, shareReplay, tap } from 'rxjs';
 import { API_URL } from '../../core/http/api-url';
 import { Asset, AssetPayload } from './models/asset.model';
 import { AssignmentSummary, AssignPayload, GiveBackPayload } from './models/assignment.model';
@@ -13,6 +13,7 @@ export type AssetPage = Page<Asset> & { totalValue: number };
 
 export type AssetSortKey = 'recent' | 'oldest' | 'value_desc' | 'value_asc' | 'name';
 import { ReferencesService } from '../settings/references.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 export interface AssetFilters {
   page: number;
@@ -37,10 +38,21 @@ export class AssetsService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_URL}/assets`;
   private readonly references = inject(ReferencesService);
+  private readonly auth = inject(AuthService);
+
+  // Dernières pages de biens reçues, gardées en mémoire (jamais sur disque) pour un affichage immédiat
+  private readonly listCache = new Map<string, AssetPage>();
+
   constructor() {
     effect(() => {
       this.references.version();
       this.resetLookups();
+    });
+    // À la déconnexion ou au changement de compte, on oublie tout : les droits ne sont pas les mêmes
+    effect(() => {
+      this.auth.user();
+      this.resetLookups();
+      this.listCache.clear();
     });
   }
   private resetLookups() {
@@ -54,13 +66,31 @@ export class AssetsService {
     return (this.lookups$ ??= this.http.get<Lookups>(`${API_URL}/lookups`).pipe(shareReplay(1)));
   }
 
+  // Page déjà reçue pour ces filtres (undefined si jamais chargée)
+  cachedList(filters: AssetFilters): AssetPage | undefined {
+    return this.listCache.get(this.cacheKey(filters));
+  }
+
+  private cacheKey(filters: AssetFilters) {
+    return JSON.stringify([
+      filters.page,
+      filters.limit,
+      filters.search ?? '',
+      filters.categoryId ?? 0,
+      filters.stateId ?? 0,
+      filters.sort ?? '',
+    ]);
+  }
+
   list(filters: AssetFilters) {
     let params = new HttpParams().set('page', filters.page).set('limit', filters.limit);
     if (filters.search) params = params.set('search', filters.search);
     if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
     if (filters.stateId) params = params.set('stateId', filters.stateId);
     if (filters.sort) params = params.set('sort', filters.sort);
-    return this.http.get<AssetPage>(this.url, { params });
+    return this.http
+      .get<AssetPage>(this.url, { params })
+      .pipe(tap((page) => this.listCache.set(this.cacheKey(filters), page)));
   }
 
   // Export CSV de la liste filtrée (fichier reçu en blob, puis téléchargé par la page)
@@ -70,7 +100,10 @@ export class AssetsService {
     if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
     if (filters.stateId) params = params.set('stateId', filters.stateId);
     if (filters.sort) params = params.set('sort', filters.sort);
-    return this.http.get(`${this.url}/export`, { params, responseType: 'blob' });
+    return this.http.get(`${this.url}/export`, {
+      params,
+      responseType: 'blob',
+    });
   }
 
   get(id: number) {
@@ -90,19 +123,25 @@ export class AssetsService {
       .set('order', filters.order);
     if (filters.search) params = params.set('search', filters.search);
     if (filters.action) params = params.set('action', filters.action);
-    return this.http.get<Page<GlobalHistoryEntry>>(`${this.url}/history`, { params });
+    return this.http.get<Page<GlobalHistoryEntry>>(`${this.url}/history`, {
+      params,
+    });
   }
 
   create(payload: AssetPayload) {
-    return this.http.post<Asset>(this.url, payload);
+    return this.http.post<Asset>(this.url, payload).pipe(tap(() => this.listCache.clear()));
   }
 
   update(id: number, payload: Partial<AssetPayload>) {
-    return this.http.patch<Asset>(`${this.url}/${id}`, payload);
+    return this.http
+      .patch<Asset>(`${this.url}/${id}`, payload)
+      .pipe(tap(() => this.listCache.clear()));
   }
 
   validateAcquisition(id: number) {
-    return this.http.post<Asset>(`${this.url}/${id}/validate-acquisition`, {});
+    return this.http
+      .post<Asset>(`${this.url}/${id}/validate-acquisition`, {})
+      .pipe(tap(() => this.listCache.clear()));
   }
 
   // ----- Affectations -----
