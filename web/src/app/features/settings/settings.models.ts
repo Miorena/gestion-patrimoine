@@ -9,14 +9,6 @@ export interface UserRow {
   lastLoginAt: string | null;
 }
 
-export interface UserHistoryEntry {
-  id: number;
-  createdAt: string;
-  action: string;
-  details: string | null;
-  authorName: string;
-}
-
 export interface RoleOption {
   id: number;
   label: string;

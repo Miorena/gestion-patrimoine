@@ -243,26 +243,6 @@
           >
         }
       </div>
-      <section class="user-history" aria-label="Historique du compte">
-        <h4>Historique</h4>
-        @if (history().length) {
-          <ul>
-            @for (entry of history(); track entry.id) {
-              <li>
-                <strong>{{ actionLabels[entry.action] ?? entry.action }}</strong>
-                @if (entry.details) {
-                  <span>{{ entry.details }}</span>
-                }
-                <span class="uh-meta"
-                  >{{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ entry.authorName }}</span
-                >
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="dlg-hint">Aucune modification enregistrée pour ce compte.</p>
-        }
-      </section>
       <div class="dlg-actions">
         <button type="button" class="btn" [disabled]="saving()" (click)="closeEdit()">
           Annuler

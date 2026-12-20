@@ -224,7 +224,8 @@ export class AssetsService {
   }
 
   // Historique global : tous les événements de tous les biens, avec recherche, filtre, tri et pagination
-  async findAllHistory(query: ListHistoryQueryDto) {
+  async findAllHistory(query: ListHistoryQueryDto, includeUsers = false) {
+    if (includeUsers) return this.findAllHistoryWithUsers(query);
     const { page, limit, search, action, sort, order } = query;
 
     // Liste blanche : la clé de tri venant du client n'entre jamais telle quelle dans le SQL
@@ -277,6 +278,80 @@ export class AssetsService {
     return { items, total, page, limit };
   }
 
+  // Historique global pour un administrateur : événements des biens ET des comptes utilisateurs, réunis par UNION
+  private async findAllHistoryWithUsers(query: ListHistoryQueryDto) {
+    const { page, limit, search, action, sort, order } = query;
+
+    const events = `
+      SELECT 'a-' || h.id_historique AS key, h.date_heure AS created_at, h.action, h.details,
+             u.nom AS user_name, h.id_bien AS asset_id, b.code AS asset_code,
+             b.designation AS asset_designation, NULL::varchar AS target_name
+        FROM historique h
+        JOIN bien b ON b.id_bien = h.id_bien
+        JOIN utilisateur u ON u.id_utilisateur = h.id_utilisateur
+      UNION ALL
+      SELECT 'u-' || hu.id_historique, hu.date_heure, hu.action, hu.details,
+             a.nom, NULL::integer, NULL::varchar, NULL::varchar, c.nom
+        FROM historique_utilisateur hu
+        JOIN utilisateur a ON a.id_utilisateur = hu.id_auteur
+        JOIN utilisateur c ON c.id_utilisateur = hu.id_utilisateur_cible`;
+
+    // Les valeurs viennent toujours des paramètres ($1, $2…) ; seules des colonnes d'une liste blanche entrent dans le SQL
+    const params: unknown[] = [];
+    const where: string[] = [];
+    if (search?.trim()) {
+      params.push(`%${search.trim().replace(/[\\%_]/g, '\\$&')}%`);
+      const p = `$${params.length}`;
+      where.push(
+        `(asset_designation ILIKE ${p} OR asset_code ILIKE ${p} OR user_name ILIKE ${p} OR details ILIKE ${p} OR target_name ILIKE ${p})`,
+      );
+    }
+    if (action) {
+      params.push(action);
+      where.push(`action = $${params.length}`);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+    const sortColumns = {
+      date: 'created_at',
+      action: 'action',
+      asset: 'COALESCE(asset_code, target_name)',
+      user: 'user_name',
+    } as const;
+    const direction = order === 'ASC' ? 'ASC' : 'DESC';
+
+    const [rows, count] = await Promise.all([
+      this.dataSource.query(
+        `SELECT * FROM (${events}) ev ${whereSql}
+         ORDER BY ${sortColumns[sort]} ${direction}, key ${direction}
+         LIMIT ${Number(limit)} OFFSET ${(Number(page) - 1) * Number(limit)}`,
+        params,
+      ),
+      this.dataSource.query(
+        `SELECT COUNT(*)::int AS total FROM (${events}) ev ${whereSql}`,
+        params,
+      ),
+    ]);
+
+    const items = (rows as Record<string, unknown>[]).map((row) => ({
+      id: row.key,
+      createdAt: row.created_at,
+      action: row.action,
+      details: row.details,
+      userName: row.user_name,
+      assetId: row.asset_id,
+      assetCode: row.asset_code,
+      assetDesignation: row.asset_designation,
+      targetName: row.target_name,
+    }));
+    return {
+      items,
+      total: (count as { total: number }[])[0].total,
+      page,
+      limit,
+    };
+  }
+
   // ---------- Écritures ----------
 
   async create(dto: CreateAssetDto, userId: number) {
@@ -304,7 +379,7 @@ export class AssetsService {
       }
       if (state.label === IN_SERVICE_LABEL) {
         throw new BadRequestException(
-          'The acquisition must be validated before putting the asset in service',
+          'L’enregistrement du bien doit être validé avant de le mettre en service.',
         );
       }
 
@@ -393,7 +468,7 @@ export class AssetsService {
           !asset.acquisitionValidated
         ) {
           throw new BadRequestException(
-            'The acquisition must be validated before putting the asset in service',
+            'L’enregistrement du bien doit être validé avant de le mettre en service.',
           );
         }
       }
@@ -469,7 +544,9 @@ export class AssetsService {
       });
       if (!asset) throw new NotFoundException(`Asset ${id} not found`);
       if (asset.acquisitionValidated) {
-        throw new ConflictException('The acquisition is already validated');
+        throw new ConflictException(
+          'L’enregistrement de ce bien est déjà validé.',
+        );
       }
       asset.acquisitionValidated = true;
       await manager.save(asset);

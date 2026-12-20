@@ -37,12 +37,6 @@ export class UsersController {
     return this.usersService.create(dto, user.sub);
   }
 
-  // Journal des modifications d'un compte
-  @Get(':id/history')
-  history(@Param('id', ParseIntPipe) id: number) {
-    return this.usersService.history(id);
-  }
-
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,

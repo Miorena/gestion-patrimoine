@@ -1,3 +1,4 @@
+import { AUDIT_ROLES } from '../../../core/auth/role-groups';
 import { DecimalPipe } from '@angular/common';
 import {
   Component,
@@ -70,6 +71,7 @@ export class AssetList {
   protected readonly pageCount = computed(() =>
     Math.max(1, Math.ceil(this.total() / this.pageSize())),
   );
+  protected readonly canExport = this.auth.hasRole(...AUDIT_ROLES); // l'export CSV est réservé comme l'historique
   protected readonly canCreate = this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.MANAGER);
   protected readonly stateClass = stateClass;
 

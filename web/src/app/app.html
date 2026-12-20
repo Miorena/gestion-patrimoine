@@ -91,42 +91,51 @@
           Accueil
         </a>
       </li>
-      <li>
-        <a routerLink="/history" routerLinkActive="active" class="side-link" (click)="closeMenu()">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.9"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+      @if (canSeeHistory()) {
+        <li>
+          <a
+            routerLink="/history"
+            routerLinkActive="active"
+            class="side-link"
+            (click)="closeMenu()"
           >
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
-          </svg>
-          Historique
-        </a>
-      </li>
-      <li>
-        <a routerLink="/exits" routerLinkActive="active" class="side-link" (click)="closeMenu()">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.9"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8M17 15l3-2" />
-          </svg>
-          Sorties
-        </a>
-      </li>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
+            </svg>
+            Historique
+          </a>
+        </li>
+      }
+      @if (canSeeExits()) {
+        <li>
+          <a routerLink="/exits" routerLinkActive="active" class="side-link" (click)="closeMenu()">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8M17 15l3-2" />
+            </svg>
+            Sorties
+          </a>
+        </li>
+      }
       <li>
         <a routerLink="/map" routerLinkActive="active" class="side-link" (click)="closeMenu()">
           <svg

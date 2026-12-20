@@ -5,7 +5,7 @@ import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { errorMessage } from '../../../core/http/http-error';
 import { ToastService } from '../../../core/toast/toast.service';
-import { RoleOption, UserHistoryEntry, UserPayload, UserRow } from '../settings.models';
+import { RoleOption, UserPayload, UserRow } from '../settings.models';
 import { UsersService } from '../users.service';
 
 @Component({
@@ -24,16 +24,6 @@ export class UsersTab {
   protected readonly error = signal<string | null>(null);
   protected readonly creating = signal(false); // le formulaire d'ajout est ouvert
   protected readonly saving = signal(false);
-
-  // Libellé de chaque type d'événement du journal d'un compte
-  protected readonly actionLabels: Record<string, string> = {
-    USER_CREATED: 'Compte créé',
-    USER_ROLE_CHANGED: 'Changement de rôle',
-    USER_UPDATED: 'Informations modifiées',
-    USER_PASSWORD_RESET: 'Mot de passe réinitialisé',
-    USER_DEACTIVATED: 'Compte désactivé',
-    USER_REACTIVATED: 'Compte réactivé',
-  };
 
   // Recherche, filtre par rôle et menu « … » d'une ligne
   protected readonly query = signal('');
@@ -54,15 +44,15 @@ export class UsersTab {
     Administrateur: 'Tous les droits, dont les Paramètres.',
     Gestionnaire:
       'Crée et modifie les biens, les affecte, demande les sorties, gère documents et carte.',
-    Responsable: 'Valide les acquisitions et les sorties.',
-    'Chef de service': 'Lecture seule.',
-    Consultant: 'Lecture seule.',
-    'Auditeur / Comptable': 'Lecture seule.',
+    Responsable: "Valide l'enregistrement des biens et les sorties.",
+    'Chef de service': 'Consulte les biens, la carte et les sorties, et peut demander une sortie.',
+    Consultant: 'Consulte les biens, leurs affectations et la carte.',
+    'Auditeur / Comptable':
+      'Lecture seule de tout : historique, documents, sorties, export de la liste.',
   };
 
   // Modification d'un utilisateur : nom, adresse e-mail et rôle (fenêtre)
   protected readonly editing = signal<UserRow | null>(null);
-  protected readonly history = signal<UserHistoryEntry[]>([]);
   protected readonly editError = signal<string | null>(null);
   protected readonly editForm = new FormGroup({
     name: new FormControl('', {
@@ -184,12 +174,7 @@ export class UsersTab {
     if (user.id === this.currentUserId()) this.editForm.controls.roleId.disable();
     else this.editForm.controls.roleId.enable();
     this.editError.set(null);
-    this.history.set([]);
     this.editing.set(user);
-    this.usersService.history(user.id).subscribe({
-      next: (entries) => this.history.set(entries),
-      error: () => this.history.set([]), // le journal est secondaire : on n'empêche pas la modification
-    });
   }
 
   protected closeEdit() {

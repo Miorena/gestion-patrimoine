@@ -13,6 +13,7 @@ import {
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/types/jwt-payload.interface';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { AUDIT_ROLES } from '../auth/role-groups';
 import { RoleName } from '../users/enums/role-name.enum';
 import { AssetsService } from './assets.service';
 import { CreateAssetDto } from './dto/create-asset.dto';
@@ -31,6 +32,7 @@ export class AssetsController {
   }
 
   // Export CSV de la liste (mêmes filtres que la liste) : déclaré avant ':id'
+  @Roles(...AUDIT_ROLES)
   @Get('export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="biens.csv"')
@@ -39,9 +41,17 @@ export class AssetsController {
   }
 
   // Historique global (tous les biens) : déclaré avant ':id' pour que "history" ne soit pas lu comme un identifiant
+  @Roles(...AUDIT_ROLES)
   @Get('history')
-  findAllHistory(@Query() query: ListHistoryQueryDto) {
-    return this.assetsService.findAllHistory(query);
+  findAllHistory(
+    @Query() query: ListHistoryQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    // Les événements des comptes (changements de rôle…) ne sont montrés qu'aux administrateurs
+    return this.assetsService.findAllHistory(
+      query,
+      user.role === RoleName.ADMINISTRATOR,
+    );
   }
 
   @Get(':id')
@@ -49,6 +59,7 @@ export class AssetsController {
     return this.assetsService.findOne(id);
   }
 
+  @Roles(...AUDIT_ROLES)
   @Get(':id/history')
   findHistory(@Param('id', ParseIntPipe) id: number) {
     return this.assetsService.findHistory(id);

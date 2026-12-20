@@ -294,7 +294,7 @@ export class AssignmentsService {
     const asset = await this.lockAsset(manager, assetId);
     if (!asset.acquisitionValidated) {
       throw new ConflictException(
-        'L’acquisition doit être validée avant d’affecter ce bien.',
+        'L’enregistrement du bien doit être validé avant de l’affecter.',
       );
     }
     const state = await manager.findOneBy(State, { id: asset.stateId });

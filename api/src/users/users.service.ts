@@ -65,25 +65,6 @@ export class UsersService {
     return this.findOne(user.id);
   }
 
-  // Journal des modifications d'un compte, du plus récent au plus ancien
-  async history(id: number) {
-    if (!(await this.usersRepository.existsBy({ id }))) {
-      throw new NotFoundException(`Utilisateur ${id} introuvable`);
-    }
-    const rows = await this.historyRepository.find({
-      where: { userId: id },
-      relations: { author: true },
-      order: { createdAt: 'DESC', id: 'DESC' },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      createdAt: row.createdAt,
-      action: row.action,
-      details: row.details,
-      authorName: row.author.name,
-    }));
-  }
-
   async update(id: number, dto: UpdateUserDto, currentUserId: number) {
     const user = await this.usersRepository.findOne({
       where: { id },

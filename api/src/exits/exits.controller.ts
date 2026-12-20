@@ -11,6 +11,7 @@ import {
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { JwtPayload } from '../auth/types/jwt-payload.interface';
+import { EXIT_READ_ROLES, EXIT_REQUEST_ROLES } from '../auth/role-groups';
 import { RoleName } from '../users/enums/role-name.enum';
 import {
   ListExitsQueryDto,
@@ -24,14 +25,15 @@ import { ExitsService } from './exits.service';
 export class AssetExitsController {
   constructor(private readonly exitsService: ExitsService) {}
 
-  // Lecture ouverte à tout utilisateur connecté
+  // Lecture : tous les rôles sauf le consultant
+  @Roles(...EXIT_READ_ROLES)
   @Get()
   list(@Param('assetId', ParseIntPipe) assetId: number) {
     return this.exitsService.findForAsset(assetId);
   }
 
-  // Demander une sortie : Administrateur et Gestionnaire
-  @Roles(RoleName.ADMINISTRATOR, RoleName.MANAGER)
+  // Demander une sortie : Administrateur, Gestionnaire et Chef de service
+  @Roles(...EXIT_REQUEST_ROLES)
   @Post()
   request(
     @Param('assetId', ParseIntPipe) assetId: number,
@@ -47,6 +49,7 @@ export class AssetExitsController {
 export class ExitsController {
   constructor(private readonly exitsService: ExitsService) {}
 
+  @Roles(...EXIT_READ_ROLES)
   @Get()
   findAll(@Query() query: ListExitsQueryDto) {
     return this.exitsService.findAll(query);

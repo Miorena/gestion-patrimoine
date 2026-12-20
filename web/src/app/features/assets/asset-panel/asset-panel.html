@@ -13,7 +13,7 @@
           <span class="code chip">{{ a.code }}</span>
           <span class="badge" [class]="stateClass(a.state.label)">{{ a.state.label }}</span>
           <span class="badge" [class]="a.acquisitionValidated ? 'st-service' : 'st-maintenance'">
-            {{ a.acquisitionValidated ? 'Acquisition validée' : 'Acquisition à valider' }}
+            {{ a.acquisitionValidated ? 'Enregistrement validé' : 'En attente de validation' }}
           </span>
         </div>
       </div>
@@ -32,7 +32,7 @@
       } @else if (asset(); as a) {
         @if (canValidate()) {
           <button type="button" class="btn" [disabled]="busy()" (click)="validate()">
-            Valider l'acquisition
+            Valider l'enregistrement
           </button>
         }
         @if (canEdit && !a.state.isFinal) {
@@ -67,26 +67,30 @@
       >
         Affectations
       </button>
-      <button
-        type="button"
-        role="tab"
-        class="tab"
-        [class.active]="tab() === 'exits'"
-        [attr.aria-selected]="tab() === 'exits'"
-        (click)="tab.set('exits')"
-      >
-        Sortie
-      </button>
-      <button
-        type="button"
-        role="tab"
-        class="tab"
-        [class.active]="tab() === 'documents'"
-        [attr.aria-selected]="tab() === 'documents'"
-        (click)="tab.set('documents')"
-      >
-        Documents
-      </button>
+      @if (canSeeExits) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [class.active]="tab() === 'exits'"
+          [attr.aria-selected]="tab() === 'exits'"
+          (click)="tab.set('exits')"
+        >
+          Sortie
+        </button>
+      }
+      @if (canAudit) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [class.active]="tab() === 'documents'"
+          [attr.aria-selected]="tab() === 'documents'"
+          (click)="tab.set('documents')"
+        >
+          Documents
+        </button>
+      }
       @if (asset()?.realEstate) {
         <button
           type="button"
@@ -100,16 +104,18 @@
         </button>
       }
 
-      <button
-        type="button"
-        role="tab"
-        class="tab"
-        [class.active]="tab() === 'history'"
-        [attr.aria-selected]="tab() === 'history'"
-        (click)="tab.set('history')"
-      >
-        Historique <span class="tab-count">{{ history().length }}</span>
-      </button>
+      @if (canAudit) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [class.active]="tab() === 'history'"
+          [attr.aria-selected]="tab() === 'history'"
+          (click)="tab.set('history')"
+        >
+          Historique <span class="tab-count">{{ history().length }}</span>
+        </button>
+      }
     </nav>
   }
 
@@ -187,7 +193,7 @@
                   </select>
                   @if (inServiceLocked()) {
                     <small class="muted"
-                      >« En service » est possible après validation de l'acquisition.</small
+                      >« En service » est possible après validation de l'enregistrement.</small
                     >
                   }
                 } @else {
@@ -278,6 +284,8 @@
                     form.controls.acquisitionDate.touched && form.controls.acquisitionDate.invalid
                   ) {
                     <small class="error">La date est obligatoire.</small>
+                  } @else {
+                    <small class="muted">Date réelle d'achat ou de réception du bien.</small>
                   }
                 } @else {
                   <div class="value">{{ a?.acquisitionDate | date: 'dd/MM/yyyy' }}</div>
@@ -326,7 +334,7 @@
 
           <!-- Position sur la carte (bien immobilier, en lecture) : colonne de gauche, sous l'acquisition -->
           @if (!editing() && a && displayFamily() === 'immobilier') {
-            <section class="section">
+            <section class="section section-map">
               <h3 class="section-title">Position</h3>
               <app-asset-map-preview
                 [assetId]="a.id"
@@ -476,7 +484,7 @@
         @if (asset(); as a) {
           <app-asset-exits
             [asset]="a"
-            [canRequest]="canAssign"
+            [canRequest]="canRequestExit"
             (changed)="onAssignmentsChanged()"
           />
         }

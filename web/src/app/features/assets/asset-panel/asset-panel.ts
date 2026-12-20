@@ -25,6 +25,7 @@ import { AcquisitionMode, Asset, AssetPayload, RealEstateKind } from '../models/
 import { AssetFamily, Lookups } from '../models/lookup.model';
 import { HistoryEntry } from '../models/history.model';
 import { ROLE } from '../../../core/auth/auth.models';
+import { AUDIT_ROLES, EXIT_READ_ROLES, EXIT_REQUEST_ROLES } from '../../../core/auth/role-groups';
 import { stateClass } from '../utils/state-style';
 import { ToastService } from '../../../core/toast/toast.service';
 
@@ -73,13 +74,17 @@ export class AssetPanel {
   >('info');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
-  protected readonly busy = signal(false); // validation de l'acquisition en cours
+  protected readonly busy = signal(false); // validation de l'enregistrement en cours
   protected readonly error = signal<string | null>(null);
 
   protected readonly editing = computed(() => this.mode() !== 'view');
   protected readonly canEdit = this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.MANAGER);
   // Affecter, transférer et restituer : Administrateur et Gestionnaire
   protected readonly canAssign = this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.MANAGER);
+  // Onglets et actions selon le rôle (l'API applique les mêmes règles)
+  protected readonly canAudit = this.auth.hasRole(...AUDIT_ROLES); // historique et documents
+  protected readonly canSeeExits = this.auth.hasRole(...EXIT_READ_ROLES);
+  protected readonly canRequestExit = this.auth.hasRole(...EXIT_REQUEST_ROLES);
   protected readonly canValidate = computed(
     () =>
       this.auth.hasRole(ROLE.ADMINISTRATOR, ROLE.SUPERVISOR) &&
@@ -247,7 +252,7 @@ export class AssetPanel {
         this.asset.set(asset);
         this.error.set(null);
         this.busy.set(false);
-        this.toast.success('Acquisition validée.');
+        this.toast.success('Enregistrement validé.');
         this.loadHistory(asset.id);
       },
       error: (error) => {
@@ -303,6 +308,7 @@ export class AssetPanel {
   }
 
   private loadHistory(id: number) {
+    if (!this.canAudit) return; // l'historique est réservé (l'API refuserait de toute façon)
     this.assetsService.history(id).subscribe({
       next: (entries) => {
         if (this.assetId() === id || this.asset()?.id === id) this.history.set(entries);

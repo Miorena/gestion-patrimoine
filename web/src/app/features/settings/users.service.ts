@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { API_URL } from '../../core/http/api-url';
-import { RoleOption, UserHistoryEntry, UserPayload, UserRow } from './settings.models';
+import { RoleOption, UserPayload, UserRow } from './settings.models';
 
 @Injectable({ providedIn: 'root' })
 export class UsersService {
@@ -10,10 +10,6 @@ export class UsersService {
 
   list() {
     return this.http.get<UserRow[]>(this.url);
-  }
-
-  history(id: number) {
-    return this.http.get<UserHistoryEntry[]>(`${this.url}/${id}/history`);
   }
 
   roles() {

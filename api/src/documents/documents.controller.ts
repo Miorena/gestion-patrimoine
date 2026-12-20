@@ -15,6 +15,7 @@ import { memoryStorage } from 'multer';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { JwtPayload } from '../auth/types/jwt-payload.interface';
+import { AUDIT_ROLES } from '../auth/role-groups';
 import { RoleName } from '../users/enums/role-name.enum';
 import { DocumentsService } from './documents.service';
 import type { UploadedPdf } from './documents.service';
@@ -25,7 +26,8 @@ import { MAX_DOCUMENT_BYTES } from './entities/document.entity';
 export class AssetDocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
-  // Lecture ouverte à tout utilisateur connecté
+  // Lecture : administrateur, gestionnaire, responsable et auditeur
+  @Roles(...AUDIT_ROLES)
   @Get()
   list(@Param('assetId', ParseIntPipe) assetId: number) {
     return this.documentsService.list(assetId);
@@ -56,6 +58,7 @@ export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
   // Contenu du PDF. Par défaut « inline » (affichage dans la visionneuse), ?download=1 force le téléchargement.
+  @Roles(...AUDIT_ROLES)
   @Get(':id/content')
   async content(
     @Param('id', ParseIntPipe) id: number,

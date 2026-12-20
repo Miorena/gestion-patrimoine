@@ -262,21 +262,9 @@ app-map-page {
 }
 
 /* Bouton « Ma position » de la carte */
-.map-locate-btn {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  color: #333;
-  cursor: pointer;
-}
-.map-locate-btn svg {
-  width: 18px;
-  height: 18px;
-}
-.map-locate-btn.busy {
-  opacity: 0.45;
-  pointer-events: none;
-}
+.map-locate-btn { display: flex !important; align-items: center; justify-content: center; color: #333; cursor: pointer; }
+.map-locate-btn svg { width: 18px; height: 18px; }
+.map-locate-btn.busy { opacity: 0.45; pointer-events: none; }
 
 /* ---------- Aperçu de la position dans la fiche d'un bien immobilier ---------- */
 .map-preview {
@@ -297,10 +285,10 @@ app-map-page {
   gap: 0.75rem;
   padding: 0.7rem 0.9rem;
 }
-/* .map-preview-foot p {
+.map-preview-foot p {
   margin: 0.15rem 0 0;
   font-size: 0.82rem;
-} */
+}
 .map-preview-text {
   margin: 0;
   padding: 0.9rem;

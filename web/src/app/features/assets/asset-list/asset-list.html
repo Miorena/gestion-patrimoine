@@ -61,14 +61,16 @@
           <option [value]="option.value">Trier : {{ option.label.toLowerCase() }}</option>
         }
       </select>
-      <button
-        type="button"
-        class="btn btn-sm"
-        [disabled]="exporting() || total() === 0"
-        (click)="exportCsv()"
-      >
-        {{ exporting() ? 'Export…' : 'Exporter' }}
-      </button>
+      @if (canExport) {
+        <button
+          type="button"
+          class="btn btn-sm"
+          [disabled]="exporting() || total() === 0"
+          (click)="exportCsv()"
+        >
+          {{ exporting() ? 'Export…' : 'Exporter' }}
+        </button>
+      }
     </div>
 
     @if (error(); as message) {
@@ -104,9 +106,7 @@
           </span>
         </button>
       } @empty {
-        <p class="empty">
-          {{ loading() ? 'Chargement…' : 'Aucun bien trouvé.' }}
-        </p>
+        <p class="empty">{{ loading() ? 'Chargement…' : 'Aucun bien trouvé.' }}</p>
       }
     </div>
 
