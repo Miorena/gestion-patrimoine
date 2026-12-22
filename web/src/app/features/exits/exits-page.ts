@@ -15,7 +15,7 @@ const PAGE_SIZE = 15;
 
 // Décision en cours de confirmation : valider ou refuser une demande précise
 interface Decision {
-  mode: 'validate' | 'reject';
+  mode: 'validate' | 'reject' | 'cancel';
   row: ExitItem;
 }
 
@@ -83,12 +83,14 @@ export class ExitsPage {
     this.load();
   }
 
-  protected ask(mode: 'validate' | 'reject', row: ExitItem) {
+  protected ask(mode: 'validate' | 'reject' | 'cancel', row: ExitItem) {
     this.error.set(null);
     this.rejectComment.reset('');
     this.decision.set({ mode, row });
     // La fenêtre existe déjà dans la page : on l'ouvre en modal (fond assombri, Échap pour fermer)
-    this.decisionDialog()?.nativeElement.showModal();
+    const dialog = this.decisionDialog()?.nativeElement;
+    dialog?.showModal();
+    if (mode === 'reject') setTimeout(() => dialog?.querySelector<HTMLElement>('input')?.focus());
   }
 
   protected closeDecision() {
@@ -104,6 +106,10 @@ export class ExitsPage {
   protected confirm() {
     const d = this.decision();
     if (!d) return;
+    if (d.mode === 'cancel') {
+      this.run(this.exitsService.cancel(d.row.id), 'Demande annulée.');
+      return;
+    }
     if (d.mode === 'reject' && !this.rejectComment.value.trim()) {
       this.rejectComment.markAsTouched();
       return;
@@ -113,10 +119,6 @@ export class ExitsPage {
         ? this.exitsService.validate(d.row.id)
         : this.exitsService.reject(d.row.id, this.rejectComment.value.trim());
     this.run(request, d.mode === 'validate' ? 'Sortie validée.' : 'Sortie refusée.');
-  }
-
-  protected cancel(row: ExitItem) {
-    this.run(this.exitsService.cancel(row.id), 'Demande annulée.');
   }
 
   private run(request: ReturnType<ExitsService['cancel']>, message: string) {

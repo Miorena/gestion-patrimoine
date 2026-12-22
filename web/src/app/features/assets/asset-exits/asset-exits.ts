@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -8,6 +9,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -42,7 +44,10 @@ export class AssetExits {
     ),
   );
   protected readonly summary = signal<AssetExitSummary | null>(null);
-  protected readonly requesting = signal(false); // formulaire de demande ouvert
+  protected readonly requesting = signal(false); // fenêtre de demande ouverte
+  private readonly formDialog = viewChild<ElementRef<HTMLDialogElement>>('formDialog');
+  private readonly cancelDialog = viewChild<ElementRef<HTMLDialogElement>>('cancelDialog');
+  protected readonly cancelling = signal<ExitItem | null>(null); // demande dont l'annulation est à confirmer
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -77,7 +82,7 @@ export class AssetExits {
     effect(() => {
       const id = this.asset().id;
       untracked(() => {
-        this.requesting.set(false);
+        this.close();
         this.load(id);
       });
     });
@@ -107,11 +112,22 @@ export class AssetExits {
     ]);
     this.form.controls.quantity.updateValueAndValidity();
     this.requesting.set(true);
+
+    // Ouverture en fenêtre modale, puis focus sur le premier champ une fois le formulaire affiché
+    const dialog = this.formDialog()?.nativeElement;
+    dialog?.showModal();
+    setTimeout(() => dialog?.querySelector<HTMLElement>('select, input')?.focus());
   }
 
   protected close() {
+    this.formDialog()?.nativeElement.close();
     this.requesting.set(false);
     this.error.set(null);
+  }
+
+  // Un clic sur le fond assombri ferme la fenêtre, sauf pendant l'envoi
+  protected onDialogClick(event: MouseEvent) {
+    if (event.target === event.currentTarget && !this.busy()) this.close();
   }
 
   protected submit() {
@@ -131,8 +147,24 @@ export class AssetExits {
     );
   }
 
-  protected cancel(row: ExitItem) {
-    this.run(this.exitsService.cancel(row.id), 'Demande annulée.');
+  protected askCancel(row: ExitItem) {
+    this.error.set(null);
+    this.cancelling.set(row);
+    this.cancelDialog()?.nativeElement.showModal();
+  }
+
+  protected closeCancel() {
+    this.cancelDialog()?.nativeElement.close();
+    this.cancelling.set(null);
+  }
+
+  protected onCancelDialogClick(event: MouseEvent) {
+    if (event.target === event.currentTarget && !this.busy()) this.closeCancel();
+  }
+
+  protected confirmCancel() {
+    const row = this.cancelling();
+    if (row) this.run(this.exitsService.cancel(row.id), 'Demande annulée.');
   }
 
   private run(request: Observable<AssetExitSummary>, message: string) {
@@ -142,13 +174,15 @@ export class AssetExits {
       next: (summary) => {
         this.summary.set(summary);
         this.busy.set(false);
-        this.requesting.set(false);
+        this.close();
+        this.closeCancel();
         this.toast.success(message);
         this.changed.emit();
       },
       error: (error) => {
         this.error.set(errorMessage(error));
         this.busy.set(false);
+        this.closeCancel(); // l'erreur s'affiche dans la page, pas derrière la fenêtre
       },
     });
   }

@@ -54,22 +54,6 @@
   color: var(--muted);
 }
 
-.asg-form {
-  padding: 1rem 1.1rem 0.2rem;
-  border: 1px solid var(--focus);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.asg-form .section-title {
-  margin-top: 0;
-}
-.asg-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-bottom: 0.9rem;
-}
-
 .asg-list {
   list-style: none;
   margin: 0;

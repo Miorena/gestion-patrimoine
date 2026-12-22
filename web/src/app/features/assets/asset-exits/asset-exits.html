@@ -1,6 +1,8 @@
 <div class="asg">
   @if (error(); as message) {
-    <div class="alert alert-error" role="alert">{{ message }}</div>
+    @if (!requesting()) {
+      <div class="alert alert-error" role="alert">{{ message }}</div>
+    }
   }
 
   @if (loading()) {
@@ -63,62 +65,105 @@
       <p class="asg-hint">{{ text }}</p>
     }
 
-    <!-- ===== Formulaire de demande ===== -->
-    @if (requesting()) {
-      <form class="asg-form" [formGroup]="form" (ngSubmit)="submit()">
-        <h3 class="section-title">Nouvelle demande de sortie</h3>
+    <!-- ===== Fenêtre de demande de sortie ===== -->
+    <dialog
+      #formDialog
+      class="modal"
+      aria-labelledby="exit-title"
+      (click)="onDialogClick($event)"
+      (close)="requesting.set(false)"
+    >
+      @if (requesting()) {
+        <form class="modal-body modal-form" [formGroup]="form" (ngSubmit)="submit()">
+          <h2 id="exit-title">Nouvelle demande de sortie</h2>
 
-        <div class="field">
-          <label for="exit-reason">Motif <span class="req">*</span></label>
-          <select id="exit-reason" formControlName="reason">
-            @for (reason of reasons(); track reason.value) {
-              <option [value]="reason.value">{{ reason.label }}</option>
-            }
-          </select>
-        </div>
+          @if (error(); as message) {
+            <div class="alert alert-error" role="alert">{{ message }}</div>
+          }
 
-        @if (isLot()) {
           <div class="field">
-            <label for="exit-quantity">Quantité (max. {{ s.available }})</label>
-            <input
-              id="exit-quantity"
-              type="number"
-              min="1"
-              [max]="s.available"
-              formControlName="quantity"
-            />
-            @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
-              <small class="error">Saisissez une quantité entre 1 et {{ s.available }}.</small>
-            }
+            <label for="exit-reason">Motif <span class="req">*</span></label>
+            <select id="exit-reason" formControlName="reason">
+              @for (reason of reasons(); track reason.value) {
+                <option [value]="reason.value">{{ reason.label }}</option>
+              }
+            </select>
           </div>
-        }
 
-        <div class="field">
-          <label for="exit-value">Valeur résiduelle</label>
-          <input
-            id="exit-value"
-            type="number"
-            min="0"
-            step="0.01"
-            formControlName="residualValue"
-          />
-        </div>
+          @if (isLot()) {
+            <div class="field">
+              <label for="exit-quantity">Quantité (max. {{ s.available }})</label>
+              <input
+                id="exit-quantity"
+                type="number"
+                min="1"
+                [max]="s.available"
+                formControlName="quantity"
+              />
+              @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+                <small class="error">Saisissez une quantité entre 1 et {{ s.available }}.</small>
+              }
+            </div>
+          }
 
-        <div class="field">
-          <label for="exit-comment">Commentaire (facultatif)</label>
-          <input id="exit-comment" formControlName="comment" maxlength="500" />
-        </div>
+          <div class="field">
+            <label for="exit-value">Valeur résiduelle</label>
+            <input
+              id="exit-value"
+              type="number"
+              min="0"
+              step="0.01"
+              formControlName="residualValue"
+            />
+          </div>
 
-        <div class="asg-form-actions">
-          <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="close()">
-            Annuler
-          </button>
-          <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
-            {{ busy() ? 'Enregistrement…' : 'Envoyer la demande' }}
-          </button>
+          <div class="field">
+            <label for="exit-comment">Commentaire (facultatif)</label>
+            <input id="exit-comment" formControlName="comment" maxlength="500" />
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn" [disabled]="busy()" (click)="close()">Annuler</button>
+            <button type="submit" class="btn btn-primary" [disabled]="busy()">
+              {{ busy() ? 'Enregistrement…' : 'Envoyer la demande' }}
+            </button>
+          </div>
+        </form>
+      }
+    </dialog>
+
+    <!-- ===== Fenêtre de confirmation d'annulation ===== -->
+    <dialog
+      #cancelDialog
+      class="modal"
+      aria-labelledby="cancel-title"
+      (click)="onCancelDialogClick($event)"
+      (close)="cancelling.set(null)"
+    >
+      @if (cancelling(); as row) {
+        <div class="modal-body">
+          <h2 id="cancel-title">Annuler cette demande de sortie ?</h2>
+          <p class="muted">
+            {{ reasonLabel(row.reason) }}, demandée le
+            {{ row.requestDate | date: 'dd/MM/yyyy' }} par {{ row.requestedByName }}. Le bien pourra
+            faire l'objet d'une nouvelle demande.
+          </p>
+          <div class="modal-actions">
+            <button type="button" class="btn" [disabled]="busy()" (click)="closeCancel()">
+              Garder la demande
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger-outline"
+              [disabled]="busy()"
+              (click)="confirmCancel()"
+            >
+              {{ busy() ? 'Annulation…' : 'Annuler la demande' }}
+            </button>
+          </div>
         </div>
-      </form>
-    }
+      }
+    </dialog>
 
     <!-- ===== Demandes de ce bien ===== -->
     <section>
@@ -156,7 +201,12 @@
             }
             @if (row.status === 'en_attente' && canRequest()) {
               <div class="asg-actions">
-                <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="cancel(row)">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [disabled]="busy()"
+                  (click)="askCancel(row)"
+                >
                   Annuler la demande
                 </button>
               </div>

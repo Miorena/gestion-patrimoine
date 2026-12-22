@@ -30,6 +30,26 @@
   justify-content: flex-end;
   gap: 0.6rem;
 }
+/* Fenêtre contenant un formulaire (affectation, transfert, restitution, demande de sortie) */
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.modal-form h2,
+.modal-form p {
+  margin: 0;
+}
+.modal-form .field {
+  margin: 0;
+}
+.modal-form .field input,
+.modal-form .field select {
+  width: 100%;
+}
+.modal-form .modal-actions {
+  margin-top: 0.4rem;
+}
 @keyframes modal-in {
   from {
     opacity: 0;

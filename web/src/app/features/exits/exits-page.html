@@ -46,6 +46,13 @@
             }
             . {{ consequence() }}
           </p>
+        } @else if (d.mode === 'cancel') {
+          <h2 id="decision-title">Annuler cette demande de sortie ?</h2>
+          <p class="muted">
+            <strong>{{ d.row.assetDesignation }}</strong> ({{ d.row.assetCode }}) :
+            {{ reasonLabel(d.row.reason) }}, demandée par {{ d.row.requestedByName }}. Le bien
+            pourra faire l'objet d'une nouvelle demande.
+          </p>
         } @else {
           <h2 id="decision-title">Refuser la sortie ?</h2>
           <p class="muted">
@@ -62,16 +69,22 @@
         }
         <div class="modal-actions">
           <button type="button" class="btn" [disabled]="busy()" (click)="closeDecision()">
-            Annuler
+            {{ d.mode === 'cancel' ? 'Garder la demande' : 'Annuler' }}
           </button>
           <button
             type="submit"
             class="btn"
             [class.btn-primary]="d.mode === 'validate'"
-            [class.btn-danger-outline]="d.mode === 'reject'"
+            [class.btn-danger-outline]="d.mode !== 'validate'"
             [disabled]="busy()"
           >
-            {{ d.mode === 'validate' ? 'Valider la sortie' : 'Refuser la demande' }}
+            {{
+              d.mode === 'validate'
+                ? 'Valider la sortie'
+                : d.mode === 'cancel'
+                  ? 'Annuler la demande'
+                  : 'Refuser la demande'
+            }}
           </button>
         </div>
       </form>
@@ -151,7 +164,7 @@
                     type="button"
                     class="btn btn-sm"
                     [disabled]="busy() || decision() !== null"
-                    (click)="cancel(row)"
+                    (click)="ask('cancel', row)"
                   >
                     Annuler
                   </button>
