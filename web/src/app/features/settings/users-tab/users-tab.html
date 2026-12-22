@@ -154,7 +154,13 @@
                 </svg>
               </button>
               @if (menuFor() === user.id) {
-                <div class="menu" role="menu">
+                <div
+                  class="menu"
+                  role="menu"
+                  [style.top.px]="menuPos().top"
+                  [style.bottom.px]="menuPos().bottom"
+                  [style.right.px]="menuPos().right"
+                >
                   <button type="button" role="menuitem" (click)="sendReset(user)">
                     Envoyer un lien de réinitialisation
                   </button>

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -29,6 +29,14 @@ export class UsersTab {
   protected readonly query = signal('');
   protected readonly roleFilter = signal('');
   protected readonly menuFor = signal<number | null>(null);
+  // Position du menu « … » à l'écran : il est dessiné par-dessus le tableau, qui défile et le couperait
+  protected readonly menuPos = signal<{ top: number | null; bottom: number | null; right: number }>(
+    {
+      top: 0,
+      bottom: null,
+      right: 0,
+    },
+  );
   protected readonly filteredUsers = computed(() => {
     const q = this.query().trim().toLowerCase();
     const role = this.roleFilter();
@@ -107,7 +115,20 @@ export class UsersTab {
 
   protected toggleMenu(id: number, event: Event) {
     event.stopPropagation(); // sinon le clic fermerait aussitôt le menu
-    this.menuFor.set(this.menuFor() === id ? null : id);
+    if (this.menuFor() === id) {
+      this.menuFor.set(null);
+      return;
+    }
+    // Le menu s'ouvre sous le bouton, ou au-dessus s'il n'y a pas assez de place en bas de l'écran
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const right = document.documentElement.clientWidth - rect.right;
+    const openUp = window.innerHeight - rect.bottom < 130;
+    this.menuPos.set(
+      openUp
+        ? { top: null, bottom: window.innerHeight - rect.top + 4, right }
+        : { top: rect.bottom + 4, bottom: null, right },
+    );
+    this.menuFor.set(id);
   }
 
   // Désactive ou réactive un compte (jamais le sien : l'API le refuse aussi)
@@ -136,6 +157,15 @@ export class UsersTab {
 
   constructor() {
     this.load();
+
+    // Le menu est positionné à l'écran : si la page ou le tableau défile, ou si la fenêtre change de taille, on le ferme
+    const close = () => this.menuFor.set(null);
+    document.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    });
   }
 
   protected openForm() {
