@@ -31,7 +31,18 @@ Comptes : Miorena (Administrateur), Jane (Gestionnaire), Jessica (Responsable). 
 | T23 | Désactiver un compte, essayer de s'y connecter | OK 22/12 `Message: Ce compte est désactivé. Contactez un administrateur.` |
 | T24 | Admin essaie de désactiver son propre compte | OK 22/12 `Impossible de désactiver un compte Admin car l'option n'existe pas pour un compte Admin` |
 | T25 | Chef de service : demander une sortie ; pas de bouton Annuler | OK 22/12 |
-| T26 | Consultant : pas de menu Sorties/Historique ; `GET /assets/history` → 403 |  |
-| T27 | Auditeur : « Exporter » avec un filtre, ouvrir le CSV | |
-| T28 | Créer un bien immobilier : pas de champ Localisation | |
-| T29 | Accueil > Paramètres > Accueil : la liste s'affiche aussitôt (après avoir appliqué cache.zip) | |
+| T26 | Consultant : pas de menu Sorties/Historique ; `GET /assets/history` → 403 | OK, 22/12, compte Consultant : menus absents, /exits et /history redirigés, API → 403 sur les deux |
+| T27 | Auditeur : « Exporter » avec un filtre, ouvrir le CSV | OK 22/21 `Compte Auditeur: exporter avec un filtre garde le résutat du filtre dans le csv` |
+| T28 | Créer un bien immobilier : pas de champ Localisation | OK 22/12 |
+| T29 | Accueil > Paramètres > Accueil : la liste s'affiche aussitôt (après avoir appliqué cache.zip) | OK 22/12 `Mais seulement la liste, les informations du biens prennent encore un peu de temps à s'afficher et je pense qu'il faut regler ça` |
+
+## Bug et amélioration
+- Dans la page de **Sortie**, la validation et le refus ne fonctionne pas, le pop up de confirmation s'affiche mais en validant ou en refusant, la page se recharge et les demande reste là sans changement. `Compte Responsable et Admin`.
+- Quand je confirme la suppression d'une direction alors qu'il y a encore un ou plusieurs service dans cette direction, l'application empêche la suppression de la direction mais le toast n'a pas de message mais juste un `Internal server error`.
+- Dans l'onglet Localisation du Référentiels dans les paramètre, le formulaire d'ajout de localisation doit empêcher l'ajout de `Siège > Bâtiment > Bureau` avec un type **Bâtiment**. L'ajout des localisation doit être mieux gérer. Il a plein d'incohérence dans Localisation.
+- Beaucoup d'action mérite d'être tracé dans l'historique car beaucoup n'y sont pas encore.
+
+## Question que je me pose
+- Est ce normal qu'on peut demander une sortie de bien sur un bien dont l'enregistrement n'a pas encore été valider ?
+- Est ce vraiment cohérent qu'un patrimoine immobilier peut être affecté à un service (et un agent au passage) ?
+- 
