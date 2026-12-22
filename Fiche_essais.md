@@ -45,4 +45,3 @@ Comptes : Miorena (Administrateur), Jane (Gestionnaire), Jessica (Responsable). 
 ## Question que je me pose
 - Est ce normal qu'on peut demander une sortie de bien sur un bien dont l'enregistrement n'a pas encore été valider ?
 - Est ce vraiment cohérent qu'un patrimoine immobilier peut être affecté à un service (et un agent au passage) ?
-- 
