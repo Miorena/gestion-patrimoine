@@ -113,16 +113,17 @@ export class UsersTab {
     ).toUpperCase();
   }
 
-  protected toggleMenu(id: number, event: Event) {
+  protected toggleMenu(id: number, event: Event, nearEnd: boolean) {
     event.stopPropagation(); // sinon le clic fermerait aussitôt le menu
     if (this.menuFor() === id) {
       this.menuFor.set(null);
       return;
     }
-    // Le menu s'ouvre sous le bouton, ou au-dessus s'il n'y a pas assez de place en bas de l'écran
+    // Le menu s'ouvre sous le bouton ; au-dessus pour les deux dernières lignes de la liste
+    // ou s'il n'y a pas assez de place en bas de l'écran
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const right = document.documentElement.clientWidth - rect.right;
-    const openUp = window.innerHeight - rect.bottom < 130;
+    const openUp = nearEnd || window.innerHeight - rect.bottom < 130;
     this.menuPos.set(
       openUp
         ? { top: null, bottom: window.innerHeight - rect.top + 4, right }

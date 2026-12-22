@@ -139,7 +139,7 @@
                 aria-haspopup="menu"
                 [attr.aria-expanded]="menuFor() === user.id"
                 [attr.aria-label]="'Autres actions pour ' + user.name"
-                (click)="toggleMenu(user.id, $event)"
+                (click)="toggleMenu(user.id, $event, $index >= $count - 2)"
               >
                 <svg
                   width="18"
