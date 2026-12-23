@@ -1,7 +1,7 @@
 # Gestion du patrimoine
 
 Application web de gestion d'un parc de biens (équipements, mobilier, véhicules, immobilier) : inventaire,
-suivi de l'état, validation de l'acquisition, affectation aux services et agents, sortie du patrimoine, pièces jointes et bons en PDF,
+suivi de l'état, validation de l'enregistrement, affectation aux services et agents, sortie du patrimoine, pièces jointes et bons en PDF,
 localisation sur une carte, et historique de chaque modification.
 
 - **API** : NestJS + TypeORM + PostgreSQL
@@ -36,6 +36,9 @@ localisation sur une carte, et historique de chaque modification.
 - Un bien = une ligne commune + des détails selon sa famille :
   - _équipement_ : marque, modèle, numéro de série ;
   - _immobilier_ : nature (bâtiment ou terrain), superficie, adresse, référence cadastrale.
+- Liste triable (plus récents, plus anciens, valeur croissante ou décroissante, désignation) avec la **valeur totale** des biens affichés, et **export CSV** avec les mêmes filtres (rôles de contrôle et de gestion).
+- Les états proposés dépendent de la famille : un bien immobilier est « En service » ou « Inoccupé » (pas de « En stock » ni « En maintenance »).
+- La **localisation interne** (site, bâtiment, local) concerne les équipements et le mobilier ; elle est facultative pour un bien immobilier, dont l'emplacement se règle sur la carte.
 - Gestion par lot (quantité) pour les équipements et le mobilier.
 - Code d'inventaire généré automatiquement par la base : `PAT-AAAA-NNNNN` (ex. `PAT-2026-00012`).
 
@@ -46,36 +49,38 @@ localisation sur une carte, et historique de chaque modification.
 - Onglet **Sortie** : demande de sortie du bien (voir ci-dessous).
 - Onglet **Documents** : pièces jointes et bons générés (voir ci-dessous).
 - Onglet **Carte** : emplacement du bien (voir ci-dessous).
-- Onglet **Historique** : frise chronologique de toutes les actions (création, modification, validation, affectation, transfert, restitution), avec les valeurs avant → après.
+- Onglet **Historique** : frise chronologique de toutes les actions (création, modification, validation, affectation, transfert, restitution), avec les valeurs avant → après. Réservé aux rôles de contrôle et de gestion.
 - Bouton **Modifier** : les mêmes champs deviennent modifiables, avec **Enregistrer** et **Annuler**.
 - Bouton **Nouveau** : formulaire vide. Annuler réaffiche la première ligne de la liste.
-- Bouton **Valider l'acquisition** pour les rôles autorisés.
+- Bouton **Valider l'enregistrement** pour les rôles autorisés : tant qu'il n'est pas validé, le bien ne peut être ni affecté ni proposé à la sortie.
 
 **Affectations** (onglet « Affectations » d'un bien)
 
-- **Affecter** un bien à un service, et éventuellement à un agent de ce service ; le **transférer** vers un autre service ou agent ; le **restituer**.
+- **Affecter** un bien à un service, et éventuellement à un agent de ce service ; le **transférer** vers un autre service ou agent ; le **restituer**. Chaque action s'ouvre dans une **fenêtre** (formulaire à champs).
+- Un **bien immobilier** est affecté à un service uniquement : le champ « Agent » n'est pas proposé (et l'API le refuse).
 - Un motif peut être saisi à chaque opération. Chaque mouvement est inscrit dans l'historique du bien.
 - Chaque affectation génère un **bon d'affectation** et chaque transfert un **bon de transfert**, en PDF, rattachés au bien (onglet Documents).
 - Bien hors lot : un seul affectataire à la fois ; pour le changer, on utilise le transfert.
 - Bien géré par lot : on affecte, transfère ou restitue une **quantité** (partielle ou totale). L'onglet affiche le total, les unités affectées et les unités disponibles.
   En cas d'opération partielle, le reliquat reste affecté au service d'origine.
-- Réservé à l'Administrateur et au Gestionnaire (les autres rôles voient l'onglet en lecture seule). Le bien doit avoir son acquisition validée et ne pas être dans un état final.
+- Réservé à l'Administrateur et au Gestionnaire (les autres rôles voient l'onglet en lecture seule). Le bien doit avoir son enregistrement validé et ne pas être dans un état final.
 
 **Sorties** (onglet « Sortie » d'un bien, et page « Sorties » du menu)
 
-- Une **demande de sortie** précise le motif (réforme, cession, perte / vol, destruction), la valeur résiduelle et un commentaire.
+- Une **demande de sortie** (fenêtre de saisie) n'est possible que pour un bien dont l'**enregistrement est validé**. Elle précise le motif (réforme, cession, perte / vol, destruction), la valeur résiduelle et un commentaire.
 - Bien géré par lot : on peut faire sortir **une partie du lot** ou le lot entier. Hors lot, le bien sort en entier.
 - Un bien (ou une unité) encore **affecté** ne peut pas sortir : il faut d'abord le restituer. Les unités d'une demande en attente sont **réservées** : elles ne peuvent plus être affectées.
 - Une demande passe par les statuts **en attente**, puis **validée**, **refusée** (motif obligatoire) ou **annulée**.
 - À la validation : si toutes les unités restantes sortent, le bien passe dans l'état final du motif (Cédé, Réformé ou Perdu ; la destruction donne Réformé) ; pour une sortie partielle, la quantité du lot diminue.
-- Demander ou annuler : Administrateur et Gestionnaire. Valider ou refuser : Responsable et Administrateur, personne d'autre. La page « Sorties » liste les demandes (par défaut celles en attente) avec recherche et filtre par statut.
+- Demander : Administrateur, Gestionnaire et Chef de service. Annuler (avec confirmation) : Administrateur et Gestionnaire. Valider ou refuser : Responsable et Administrateur, personne d'autre, chacun dans une fenêtre de confirmation (le refus exige un motif).
+  La page « Sorties » liste les demandes (par défaut celles en attente) avec recherche et filtre par statut ; elle est cachée aux Consultants.
 
 **Documents** (onglet « Documents » d'un bien)
 
 - Ajout d'un ou plusieurs fichiers **PDF** (10 Mo maximum chacun) : facture, reçu, photo en PDF, etc.
 - Visualisation dans une fenêtre (icône en forme d'œil) ; suppression avec confirmation.
 - Les bons d'affectation et de transfert sont créés automatiquement (type `bon_affectation` ou `bon_transfert`), dans la même transaction que l'opération : pas d'affectation sans bon.
-- Ajouter et supprimer : Administrateur et Gestionnaire. Consulter : tous les rôles.
+- Ajouter et supprimer : Administrateur et Gestionnaire. Consulter : rôles de contrôle et de gestion (Administrateur, Gestionnaire, Responsable, Auditeur / Comptable).
 - Les fichiers sont stockés dans la base (colonne `bytea`) : une seule sauvegarde suffit.
 
 **Carte** (onglet « Carte » d'un bien, et page « Carte » du menu)
@@ -89,20 +94,28 @@ localisation sur une carte, et historique de chaque modification.
 
 **Navigation**
 
-- Menu latéral (icône en haut à gauche) : Accueil, Historique, Sorties, Carte, Paramètres, Déconnexion (en rouge, en bas du panneau).
+- Barre du haut : bouton du menu, emblème et nom de l'application. Menu latéral : Accueil, Historique, Sorties, Carte, Paramètres, Déconnexion (en rouge, en bas du panneau) ; les entrées non autorisées pour le rôle n'apparaissent pas.
 - **Historique global** (`/history`) : tous les événements de tous les biens dans un seul tableau, avec recherche
   (bien, code, utilisateur, détails), filtre par type d'action, tri par colonne et pagination.
+  Les événements des **comptes utilisateurs** (création, changement de rôle, désactivation…) n'y sont visibles que par l'administrateur.
 
 **Paramètres (administrateur uniquement)**
 
-- **Utilisateurs** : liste, création (nom, e-mail, mot de passe, rôle), changement de rôle, correction du nom et de l'**adresse e-mail** (seul l'administrateur peut le faire).
-  Un administrateur ne peut pas modifier son propre rôle. Changer l'e-mail annule les liens de réinitialisation déjà envoyés à l'ancienne adresse.
-- **Référentiels** : ajout, renommage et suppression des catégories, des états et des localisations, dans une fenêtre, avec des listes triées par ordre alphabétique
-  (les localisations sont indentées selon leur parent). Un élément utilisé par des biens ne peut pas être supprimé (le message indique le nombre de biens concernés) ;
-  les états du système (En stock, En service, En maintenance, Cédé, Réformé, Perdu) ne se modifient pas.
-- **Organisation** : ajout, renommage et suppression de directions et de services, ajout, modification (y compris le déplacement vers un autre service) et suppression d'agents.
+- **Utilisateurs** : liste, création (nom, e-mail, mot de passe, rôle), changement de rôle, correction du nom et de l'**adresse e-mail** (seul l'administrateur peut le faire),
+  **désactivation / réactivation** d'un compte et réinitialisation du mot de passe, depuis un menu « … » par ligne. La date de dernière connexion est affichée.
+  Un administrateur ne peut pas modifier son propre rôle ni désactiver son propre compte. Un compte désactivé ne peut plus se connecter (« Ce compte est désactivé. Contactez un administrateur. »).
+  Chaque changement est inscrit dans un journal des comptes, en ajout seul.
+- **Référentiels** : ajout, renommage et suppression des catégories, des états et des localisations, dans une fenêtre, avec des listes triées par ordre alphabétique.
+  Un élément utilisé par des biens ne peut pas être supprimé (le message indique le nombre de biens concernés) ; les états du système (En stock, En service, En maintenance, Inoccupé, Cédé, Réformé, Perdu) ne se modifient pas.
+  Les **localisations** forment un plan à trois niveaux, **site › bâtiment › local** : on ajoute un local depuis son bâtiment (« + Local »), un bâtiment depuis son site, et le type se déduit de l'endroit où l'on clique.
+  La modification d'un élément permet de le renommer ou de le **déplacer** dans un autre bâtiment ou site ; un local se supprime depuis sa fenêtre de modification.
+- **Organisation** : directions, services et agents, avec ajout, modification et suppression **dans des fenêtres** (y compris le déplacement d'un agent vers un autre service).
   Deux colonnes : à gauche une carte par direction avec ses services et la recherche, à droite le service choisi et ses agents.
-  La suppression est refusée si l'élément est encore utilisé.
+  La suppression est refusée, avec un message, si l'élément est encore utilisé.
+
+**Connexion**
+
+- On se connecte avec son **nom ou son adresse e-mail** et son mot de passe.
 
 **Mot de passe oublié** (page de connexion)
 
@@ -114,6 +127,8 @@ localisation sur une carte, et historique de chaque modification.
 **Confort d'utilisation**
 
 - Notifications (toasts) après chaque action : connexion, déconnexion, ajout, modification, validation.
+- Les formulaires d'action (affectation, transfert, restitution, demande de sortie, décisions sur les sorties, paramètres) s'ouvrent dans des **fenêtres modales** ; les erreurs de l'API s'affichent dans la fenêtre.
+- Listes de biens, fiches et historiques déjà consultés s'affichent aussitôt depuis une **mémoire locale**, puis se rafraîchissent ; elle est vidée à la déconnexion et au changement de compte.
 - Confirmation avant la déconnexion.
 - Mot de passe affichable (bouton œil) à la connexion, à la création d'un utilisateur et à la réinitialisation.
 - L'écran tient dans la fenêtre : le nombre de biens par page s'adapte à la hauteur disponible.
@@ -143,7 +158,7 @@ gestion-patrimoine/
 │   │   ├── exits/                demandes de sortie et leur validation (entities/, dto/)
 │   │   ├── documents/            pièces jointes, génération des bons PDF (pdf-fonts.ts : police Liberation Sans intégrée, voucher.ts)
 │   │   ├── geo/                  position des biens et carte générale
-│   │   ├── references/           gestion des catégories, états et localisations (admin)
+│   │   ├── references/           gestion des catégories, états et localisations (admin ; hiérarchie site › bâtiment › local)
 │   │   ├── auth/                 connexion, JWT, mot de passe oublié
 │   │   │   ├── decorators/       @Public, @Roles, @CurrentUser
 │   │   │   ├── guards/           garde JWT (globale) et garde des rôles
@@ -265,7 +280,7 @@ Il n'y a pas de HTTPS : cette configuration est prévue pour un réseau local de
 
 ### Autres rôles
 
-Pour créer un compte Gestionnaire ou Responsable, ajouter `-e SEED_ROLE=Gestionnaire` (ou `Responsable`) à la commande du seed,
+Pour créer un autre compte, ajouter `-e SEED_ROLE=Gestionnaire` (ou `Responsable`, `Consultant`, `Chef de service`, `Auditeur / Comptable`) à la commande du seed,
 avec un autre `SEED_EMAIL`. Le nom affiché peut être donné avec `-e SEED_NAME="Prénom Nom"`.
 
 ---
@@ -353,6 +368,7 @@ PostgreSQL 18 (même version que Neon). Le schéma est créé par la migration `
 | `bien_equipement`, `bien_immobilier`                     | Détails selon la famille du bien                                                                 |
 | `categorie`, `etat`, `localisation`                      | Listes de référence                                                                              |
 | `historique`                                             | Journal des actions sur les biens                                                                |
+| `historique_utilisateur`                                 | Journal des actions sur les comptes (création, rôle, nom, e-mail, mot de passe, activation)      |
 | `utilisateur`, `role`                                    | Comptes et rôles                                                                                 |
 | `compteur_code`                                          | Compteur par année qui produit les codes `PAT-AAAA-NNNNN`                                        |
 | `direction`, `service`, `agent`                          | Organisation, gérée dans Paramètres                                                              |
@@ -372,11 +388,16 @@ Migrations suivantes, exécutées dans l'ordre :
 | `AddDocuments`      | Table `document`                                                                                                     |
 | `AddAssetPositions` | Table `position_bien`                                                                                                |
 | `AddPasswordResets` | Table `reinitialisation_mdp`                                                                                         |
+| `UniqueUserName`    | Nom d'utilisateur unique sans tenir compte de la casse (il sert aussi d'identifiant de connexion)                    |
+| `StatesByFamily`    | Un état peut être réservé à une famille (immobilier : En service, Inoccupé)                                          |
+| `AddUserHistory`    | Table `historique_utilisateur` (journal des comptes, en ajout seul)                                                  |
+| `MockupsEvolutions` | Localisation facultative pour un bien ; comptes actif / désactivé et dernière connexion                              |
+| `MergeRoomTypes`    | Types de localisation réduits à `site`, `bâtiment` et `local` (les bureaux et salles deviennent des locaux)          |
 
 Avec Docker elle s'exécute au démarrage de l'API ; en développement : `npm run migration:run` dans `api`.
 
 **Catégories** : Mobilier, Informatique & Télécom, Véhicules, Équipements techniques, Immobilier, Autres (la famille _immobilier_ concerne seulement la catégorie Immobilier).
-**États** : En stock, En service, En maintenance, et trois états finaux : Cédé, Réformé, Perdu.
+**États** : En stock, En service, En maintenance, Inoccupé (immobilier), et trois états finaux : Cédé, Réformé, Perdu.
 
 ### Consulter les données avec DBeaver
 
@@ -411,23 +432,28 @@ La sauvegarde contient aussi les comptes (mots de passe hachés) : ne pas la com
 
 ## 7. Rôles et droits
 
-| Action                                          | Administrateur | Gestionnaire | Responsable | Chef de service | Consultant | Auditeur / Comptable |
-| ----------------------------------------------- | -------------- | ------------ | ----------- | --------------- | ---------- | -------------------- |
-| Voir biens, détail, historique, historique global | oui          | oui          | oui         | oui             | oui        | oui                  |
-| Créer et modifier un bien                       | oui            | oui          | non         | non             | non        | non                  |
-| Valider l'acquisition (RG04)                    | oui            | non          | oui         | non             | non        | non                  |
-| Affecter, transférer, restituer un bien         | oui            | oui          | non         | non             | non        | non                  |
-| Demander ou annuler une sortie                  | oui            | oui          | non         | non             | non        | non                  |
-| Valider ou refuser une sortie                   | oui            | non          | oui         | non             | non        | non                  |
-| Ajouter ou supprimer un document                | oui            | oui          | non         | non             | non        | non                  |
-| Placer, déplacer ou retirer un bien sur la carte | oui           | oui          | non         | non             | non        | non                  |
-| Consulter documents et carte                    | oui            | oui          | oui         | oui             | oui        | oui                  |
-| Paramètres (utilisateurs, organisation, référentiels) | oui      | non          | non         | non             | non        | non                  |
+| Action                                                    | Administrateur | Gestionnaire | Responsable | Chef de service | Auditeur / Comptable | Consultant |
+| --------------------------------------------------------- | -------------- | ------------ | ----------- | --------------- | -------------------- | ---------- |
+| Se connecter, consulter les biens, leurs affectations et la carte | oui    | oui          | oui         | oui             | oui                  | oui        |
+| Consulter les sorties                                     | oui            | oui          | oui         | oui             | oui                  | non        |
+| Consulter documents, historique d'un bien et historique global | oui       | oui          | oui         | non             | oui                  | non        |
+| Exporter la liste des biens (CSV)                         | oui            | oui          | oui         | non             | oui                  | non        |
+| Consulter le journal des comptes (historique global)      | oui            | non          | non         | non             | non                  | non        |
+| Créer et modifier un bien                                 | oui            | oui          | non         | non             | non                  | non        |
+| Valider l'enregistrement (RG04)                           | oui            | non          | oui         | non             | non                  | non        |
+| Affecter, transférer, restituer un bien                   | oui            | oui          | non         | non             | non                  | non        |
+| Demander une sortie                                       | oui            | oui          | non         | oui             | non                  | non        |
+| Annuler une sortie                                        | oui            | oui          | non         | non             | non                  | non        |
+| Valider ou refuser une sortie                             | oui            | non          | oui         | non             | non                  | non        |
+| Ajouter ou supprimer un document                          | oui            | oui          | non         | non             | non                  | non        |
+| Placer, déplacer ou retirer un bien sur la carte          | oui            | oui          | non         | non             | non                  | non        |
+| Paramètres (utilisateurs, organisation, référentiels)     | oui            | non          | non         | non             | non                  | non        |
 
-Consultant et Auditeur / Comptable sont en lecture seule. Le Chef de service l'est aussi pour l'instant :
-ses droits sur les affectations de son service restent à préciser.
+Gestionnaire et Responsable ne sont pas hiérarchisés : chacun a ses propres droits (le premier saisit, le second valide).
+Le Chef de service peut demander la sortie d'un bien ; ses droits sur les affectations de son service restent à préciser.
+Le droit de chaque rôle est appliqué par l'API (erreur 403) et l'interface masque les menus et boutons correspondants.
 
-Les boutons de l'interface (Nouveau, Modifier, Valider l'acquisition, Affecter, Transférer, Restituer, Demander une sortie, Valider, Refuser, Ajouter un document, Enregistrer la position) n'apparaissent que pour les rôles autorisés,
+Les boutons de l'interface (Nouveau, Modifier, Valider l'enregistrement, Affecter, Transférer, Restituer, Demander une sortie, Valider, Refuser, Ajouter un document, Enregistrer la position) n'apparaissent que pour les rôles autorisés,
 et l'API refuse de toute façon les actions non permises (erreur 403).
 
 ---
@@ -436,23 +462,25 @@ et l'API refuse de toute façon les actions non permises (erreur 403).
 
 | Règle        | Comportement                                                                                                                                                                                        |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **RG04**     | Un bien ne peut passer « En service » qu'une fois son acquisition validée. L'état est grisé dans le formulaire tant que ce n'est pas fait.                                                          |
-| Validation   | L'acquisition ne se valide qu'une fois (sinon erreur 409) et l'action est inscrite dans l'historique.                                                                                               |
+| **RG04**     | Un bien ne peut passer « En service » qu'une fois son enregistrement validé. L'état est grisé dans le formulaire tant que ce n'est pas fait.                                                          |
+| Validation   | L'enregistrement ne se valide qu'une fois (sinon erreur 409) et l'action est inscrite dans l'historique.                                                                                               |
 | États finaux | Cédé, Réformé et Perdu ne peuvent pas être choisis dans le formulaire : ils sont réservés au processus de sortie (validation d'une sortie). Un bien déjà dans un état final ne peut plus être modifié. |
 | Création     | Un nouveau bien ne peut pas être créé directement dans un état final.                                                                                                                               |
 | Famille      | Un bien garde sa famille : à la modification, seules les catégories de la même famille sont proposées. Les détails fournis doivent correspondre à la famille (équipement ou immobilier).            |
 | Lot          | Un bien immobilier n'est jamais géré par lot. Un bien hors lot a une quantité de 1.                                                                                                                 |
 | Date         | La date d'acquisition ne peut pas être dans le futur.                                                                                                                                               |
-| Localisation | La localisation, la catégorie et l'état doivent exister.                                                                                                                                            |
-| Affectation  | Exige une acquisition validée, un bien hors état final et sans sortie enregistrée. L'agent choisi doit appartenir au service choisi. La restitution reste possible dans tous les cas.                |
+| Localisation | La catégorie et l'état doivent exister ; la localisation est facultative pour un bien immobilier. Hiérarchie des localisations : un site n'a pas de parent, un bâtiment est dans un site, un local est dans un bâtiment. |
+| Affectation  | Exige un enregistrement validé, un bien hors état final et sans sortie enregistrée. L'agent choisi doit appartenir au service choisi ; un bien immobilier n'est affecté qu'à un service (pas d'agent). La restitution reste possible dans tous les cas. |
 | Quantités    | Hors lot, un seul affectataire (quantité 1). Pour un lot, la somme des quantités affectées ne dépasse jamais la quantité du bien (RG07, vérifiée par l'API et par un trigger de la base).          |
 | Lot affecté  | La quantité d'un lot ne peut pas être modifiée en dessous du nombre d'unités déjà affectées.                                                                                                        |
 | Concurrence  | Le bien est verrouillé pendant une affectation, un transfert ou une restitution : deux opérations simultanées ne peuvent pas dépasser la quantité.                                                  |
-| Sortie       | Un bien (ou une unité) affecté ne peut pas sortir : on le restitue d'abord. Les unités d'une demande en attente sont réservées (non affectables). Hors lot, la sortie est entière ; pour un lot, elle peut être partielle.          |
+| Sortie       | Le bien doit avoir son enregistrement validé. Un bien (ou une unité) affecté ne peut pas sortir : on le restitue d'abord. Les unités d'une demande en attente sont réservées (non affectables). Hors lot, la sortie est entière ; pour un lot, elle peut être partielle.          |
 | Décision     | Seuls un Responsable ou un Administrateur valident ou refusent. Une demande n'est décidée qu'une fois (sinon erreur 409). Le refus exige un motif. Après validation, la quantité (sortie partielle) ou l'état (sortie totale) change. |
 | Documents    | PDF uniquement, 10 Mo maximum par fichier. Le bon d'affectation ou de transfert est créé dans la même transaction que l'opération : si le PDF échoue, l'opération est annulée.                    |
 | Position     | Latitude entre −90 et 90, longitude entre −180 et 180 ; une seule position par bien ; chaque pose ou retrait est inscrit dans l'historique.                                                         |
-| Référentiels | Nom unique dans chaque liste ; un élément utilisé par des biens ne se supprime pas ; les états du système ne se modifient pas et ne se suppriment pas.                                              |
+| Référentiels | Nom unique dans chaque liste ; un élément utilisé par des biens ne se supprime pas ; les états du système ne se modifient pas et ne se suppriment pas. Un site, un bâtiment ou un local qui contient encore des éléments ne se supprime pas. |
+| Organisation | Nom unique (direction, service dans sa direction) ; une direction non vide, un service avec des agents ou des biens affectés, un agent ayant reçu un bien ne se suppriment pas.                   |
+| Comptes      | Un compte désactivé ne peut plus se connecter ; un administrateur ne peut ni changer son propre rôle ni se désactiver.                                                                            |
 | Réinitialisation | Lien valable 30 minutes, à usage unique ; réponse identique que le compte existe ou non ; un e-mail par minute et par compte.                                                                |
 | E-mail       | Unique parmi les utilisateurs ; seul l'administrateur peut le modifier.                                                                                                                             |
 | Code         | Généré par la base à la création, jamais modifiable.                                                                                                                                                |
@@ -461,9 +489,10 @@ et l'API refuse de toute façon les actions non permises (erreur 403).
 Ces règles sont codées dans `api/src/assets/asset.rules.ts` (fonctions pures) et appliquées par `assets.service.ts`. Le code d'inventaire, la quantité affectée et l'historique en ajout seul sont garantis par la base (triggers de `schema_v2.sql`).
 
 L'historique enregistre la **création**, chaque **modification** (champ par champ, avant → après)
-la **validation de l'acquisition**, chaque **affectation**, **transfert** et **restitution** (avec les services, l'agent, la quantité et le motif),
+la **validation de l'enregistrement**, chaque **affectation**, **transfert** et **restitution** (avec les services, l'agent, la quantité et le motif),
 les **demandes et décisions de sortie**, l'**ajout et la suppression de documents** et la **pose ou le retrait d'une position**
 (codes `ASSET_CREATED`, `ASSET_UPDATED`, `ACQUISITION_VALIDATED`, `ASSET_ASSIGNED`, `ASSET_TRANSFERRED`, `ASSET_RETURNED`, `EXIT_REQUESTED`, `EXIT_VALIDATED`, `EXIT_REJECTED`, `EXIT_CANCELLED`, `DOCUMENT_ADDED`, `DOCUMENT_REMOVED`, `POSITION_SET`, `POSITION_REMOVED`). Les détails d'équipement ou d'immobilier ne sont consignés que s'ils ont réellement changé.
+Les actions sur les comptes sont consignées à part (`USER_CREATED`, `USER_UPDATED`, `USER_ROLE_CHANGED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_PASSWORD_RESET`) et visibles des seuls administrateurs. Les changements des référentiels, de l'organisation, les connexions et les exports ne sont pas encore tracés.
 
 ---
 
@@ -473,42 +502,43 @@ Préfixe `/api`. Toutes les routes sont protégées par un jeton JWT (en-tête `
 
 | Méthode | Route                                          | Rôles                        | Rôle de la route                   |
 | ------- | ---------------------------------------------- | ---------------------------- | ---------------------------------- |
-| POST    | `/auth/login`                                  | public                       | Connexion (retourne le jeton)      |
+| POST    | `/auth/login`                                  | public                       | Connexion par nom ou e-mail (`identifier`, `password`) ; retourne le jeton |
 | POST    | `/auth/forgot-password`                        | public                       | Demande de lien de réinitialisation (`email`) ; réponse identique dans tous les cas |
 | POST    | `/auth/reset-password`                         | public                       | Nouveau mot de passe (`token`, `password`) |
 | GET     | `/auth/me`                                     | tous                         | Utilisateur connecté               |
 | GET     | `/lookups`                                     | tous                         | Catégories, états, localisations (triés par ordre alphabétique) |
-| GET     | `/assets?page&limit&search&categoryId&stateId` | tous                         | Liste paginée (`limit` de 1 à 100) |
+| GET     | `/assets?page&limit&search&categoryId&stateId&sort` | tous                    | Liste paginée (`limit` de 1 à 100), tri et valeur totale |
+| GET     | `/assets/export?…`                             | Administrateur, Gestionnaire, Responsable, Auditeur / Comptable | Export CSV (mêmes filtres que la liste) |
 | GET     | `/assets/:id`                                  | tous                         | Détail d'un bien                   |
-| GET     | `/assets/:id/history`                          | tous                         | Historique d'un bien               |
+| GET     | `/assets/:id/history`                          | Admin., Gestionnaire, Responsable, Auditeur | Historique d'un bien       |
 | POST    | `/assets`                                      | Administrateur, Gestionnaire | Créer un bien                      |
 | PATCH   | `/assets/:id`                                  | Administrateur, Gestionnaire | Modifier un bien                   |
-| POST    | `/assets/:id/validate-acquisition`             | Administrateur, Responsable  | Valider l'acquisition              |
-| GET     | `/assets/history?page&limit&search&action&sort&order` | tous                  | Historique de tous les biens      |
+| POST    | `/assets/:id/validate-acquisition`             | Administrateur, Responsable  | Valider l'enregistrement           |
+| GET     | `/assets/history?page&limit&search&action&sort&order` | Admin., Gestionnaire, Responsable, Auditeur | Historique de tous les biens (journal des comptes : administrateur seulement) |
 | GET     | `/assets/:id/assignments`                      | tous                         | Quantités (totale / affectée / disponible) et mouvements du bien |
-| POST    | `/assets/:id/assignments`                      | Administrateur, Gestionnaire | Affecter (`serviceId`, `agentId?`, `quantity?`, `reason?`) |
+| POST    | `/assets/:id/assignments`                      | Administrateur, Gestionnaire | Affecter (`serviceId`, `agentId?` : refusé pour un bien immobilier, `quantity?`, `reason?`) |
 | POST    | `/assets/:id/assignments/:aid/transfer`        | Administrateur, Gestionnaire | Transférer une affectation en cours (tout ou partie d'un lot) |
 | POST    | `/assets/:id/assignments/:aid/return`          | Administrateur, Gestionnaire | Restituer une affectation en cours (tout ou partie d'un lot) |
-| GET     | `/assets/:id/exits`                            | tous                         | Unités pouvant sortir et demandes du bien |
-| POST    | `/assets/:id/exits`                            | Administrateur, Gestionnaire | Demander une sortie (`reason`, `quantity?`, `residualValue?`, `comment?`) |
-| GET     | `/exits?page&limit&search&status`              | tous                         | Toutes les demandes de sortie      |
+| GET     | `/assets/:id/exits`                            | Tous sauf Consultant         | Unités pouvant sortir et demandes du bien |
+| POST    | `/assets/:id/exits`                            | Administrateur, Gestionnaire, Chef de service | Demander une sortie (`reason`, `quantity?`, `residualValue?`, `comment?`) ; refusée si l'enregistrement n'est pas validé |
+| GET     | `/exits?page&limit&search&status`              | Tous sauf Consultant         | Toutes les demandes de sortie      |
 | POST    | `/exits/:id/validate`                          | Administrateur, Responsable  | Valider la sortie                  |
 | POST    | `/exits/:id/reject`                            | Administrateur, Responsable  | Refuser (`comment` obligatoire)    |
 | POST    | `/exits/:id/cancel`                            | Administrateur, Gestionnaire | Annuler une demande en attente     |
-| GET     | `/assets/:id/documents`                        | tous                         | Documents d'un bien                |
+| GET     | `/assets/:id/documents`                        | Admin., Gestionnaire, Responsable, Auditeur | Documents d'un bien                |
 | POST    | `/assets/:id/documents`                        | Administrateur, Gestionnaire | Joindre un ou plusieurs PDF (multipart, 10 Mo max chacun) |
-| GET     | `/documents/:id/content`                       | tous                         | Contenu du PDF                     |
+| GET     | `/documents/:id/content`                       | Admin., Gestionnaire, Responsable, Auditeur | Contenu du PDF                     |
 | DELETE  | `/documents/:id`                               | Administrateur, Gestionnaire | Supprimer un document              |
 | GET     | `/assets/:id/position`                         | tous                         | Position d'un bien                 |
 | PUT     | `/assets/:id/position`                         | Administrateur, Gestionnaire | Placer ou déplacer (`latitude`, `longitude`) |
 | DELETE  | `/assets/:id/position`                         | Administrateur, Gestionnaire | Retirer le bien de la carte        |
 | GET     | `/map/assets`                                  | tous                         | Biens localisés (carte générale)   |
 | GET     | `/references`                                  | Administrateur               | Catégories, états, localisations avec le nombre de biens liés |
-| POST, PATCH, DELETE | `/references/categories`, `/states`, `/locations` (+ `/:id`) | Administrateur | Ajouter, renommer, supprimer (refusé si utilisé) |
+| POST, PATCH, DELETE | `/references/categories`, `/states`, `/locations` (+ `/:id`) | Administrateur | Ajouter, renommer, supprimer (refusé si utilisé) ; pour une localisation, `type` (`site`, `batiment`, `local`) et `parentId` sont contrôlés |
 | GET     | `/users`                                       | Administrateur               | Liste des utilisateurs             |
 | GET     | `/users/roles`                                 | Administrateur               | Rôles disponibles                  |
 | POST    | `/users`                                       | Administrateur               | Créer un utilisateur               |
-| PATCH   | `/users/:id`                                   | Administrateur               | Changer le nom, l'e-mail, le rôle ou le mot de passe |
+| PATCH   | `/users/:id`                                   | Administrateur               | Changer le nom, l'e-mail, le rôle, le mot de passe ou l'état actif / désactivé |
 | GET     | `/organization`                                | tous                         | Arbre directions → services → agents |
 | POST    | `/organization/directions`, `/services`, `/agents` | Administrateur           | Ajouter                            |
 | PATCH   | `/organization/directions/:id`, `/services/:id` | Administrateur           | Renommer (refusé si le nom existe déjà) |
@@ -528,8 +558,8 @@ Les décisions importantes et leurs raisons sont dans `docs/carnet_de_bord.md`. 
 - **Schéma** : tables séparées (bien, équipement, immobilier) plutôt qu'une table unique ; règles métier dans les services NestJS.
 - **Performances** : la base peut être distante, donc chaque requête coûte un aller-retour réseau. La liste et l'historique lancent leurs requêtes en parallèle,
   le détail tient en une requête, et les listes de référence (catégories, états, localisations) sont gardées en mémoire 5 minutes côté API
-  et côté interface. Les requêtes de plus de 300 ms sont signalées dans les logs de l'API.
-- **Interface** : composants autonomes Angular, signaux pour l'état, un seul panneau pour la lecture, la modification et la création
+  et côté interface. Les requêtes de plus de 300 ms sont signalées dans les logs de l'API. L'interface garde aussi en mémoire la liste de biens par filtres, les fiches et les historiques déjà vus (affichés aussitôt, puis rafraîchis ; vidés à la déconnexion).
+- **Interface** : composants autonomes Angular, signaux pour l'état, fenêtres modales natives (`<dialog>`) pour les formulaires d'action, un seul panneau pour la lecture, la modification et la création
   (mêmes champs, mêmes emplacements : rien ne bouge en passant en modification).
 - **Documents et PDF** : fichiers en base (`bytea`) pour tout sauvegarder d'un coup et fonctionner sur Vercel sans disque persistant ; bons générés avec pdfkit et une police embarquée.
 - **Carte** : Leaflet et OpenStreetMap (gratuit, sans clé) ; la recherche de lieu appelle Nominatim uniquement sur clic, pour respecter sa politique d'usage.
@@ -553,9 +583,11 @@ Les décisions importantes et leurs raisons sont dans `docs/carnet_de_bord.md`. 
 | Le lien de réinitialisation pointe vers `localhost`                                | `FRONTEND_URL` absente, ou modifiée sans redéployer. La corriger puis relancer un déploiement.                                                                                                                                                   |
 | Aucun e-mail de réinitialisation reçu                                              | Vérifier `SMTP_*` et `MAIL_FROM`, le dossier des indésirables et les logs de l'API. Sans `SMTP_HOST`, le lien est seulement écrit dans les logs.                                                                                                |
 | Erreur en générant un PDF sur Vercel (police `Helvetica` introuvable)              | La police Liberation Sans, intégrée dans `pdf-fonts.ts`, doit être utilisée par `voucher.ts` (aucune police standard de pdfkit).                                                                                                                                              |
+| « Insufficient permissions » alors que le rôle est le bon                           | Le jeton contient l'ancien rôle, ou la session d'un autre compte (le jeton est partagé entre onglets). Se déconnecter puis se reconnecter ; utiliser une fenêtre privée pour un second compte. |
 | `Failed to load module script … text/html` après un déploiement                    | Onglet resté ouvert sur d'anciens fichiers : recharger avec `Ctrl + Maj + R`.                                                                                                                                                                   |
 | « Ma position » place le bien dans une autre ville                                 | Sur un ordinateur sans GPS, la position est déduite de l'adresse IP. Cliquer sur la carte, ou utiliser un téléphone.                                                                                                                             |
 | La recherche d'un lieu ne répond pas                                               | Nominatim limite le nombre de requêtes : attendre quelques secondes ou saisir les coordonnées.                                                                                                                                                  |
+| Page qui se recharge à la validation d'un formulaire | Un `<form>` sans `[formGroup]` ni `FormsModule` ignore `(ngSubmit)` : utiliser `(submit)="$event.preventDefault(); …"`. |
 | Lenteurs avec une base Neon                                                        | La latence réseau multiplie chaque requête. Utiliser la base locale en développement, et héberger l'API dans la même région que Neon. Sur le plan gratuit, la base se met en veille après quelques minutes : la première requête est plus lente. |
 
 ---
@@ -587,10 +619,11 @@ Messages de commit : `feat` (fonctionnalité), `fix` (correction), `perf`, `docs
 
 - **Sorties** : pas de document de sortie (procès-verbal) imprimable pour l'instant ; la destruction est rangée dans l'état « Réformé ».
 - **Affectations** : un bien affecté ne peut pas encore être consulté « par service » (liste des biens d'un service ou d'un agent) ; l'information se lit bien par bien.
-- **Droits à préciser** : Chef de service, Consultant et Auditeur / Comptable n'ont pour l'instant que la lecture. Les droits du Chef de service sur les affectations de son service restent à définir.
+- **Droits à préciser** : Consultant et Auditeur / Comptable sont en lecture ; le Chef de service peut seulement demander des sorties. Ses droits sur les affectations de son service restent à définir.
 - **Interface** : pas encore adaptée aux téléphones (seul l'affichage empilé sous 1000 px existe) ; la saisie sur mobile reste à travailler.
-- **Sessions** : un jeton JWT reste valable jusqu'à son expiration (8 h), même après un changement de mot de passe.
+- **Sessions** : un jeton JWT reste valable jusqu'à son expiration (8 h), même après un changement de mot de passe ou de rôle ; le jeton est partagé entre les onglets d'un même navigateur.
+- **Traçabilité** : les changements des référentiels et de l'organisation, les connexions et les exports ne sont pas encore inscrits dans l'historique.
 - **Fichiers** : sur Vercel, une requête est limitée à environ 4,5 Mo ; un stockage d'objets externe lèverait cette limite.
-- **Inventaire** : pas encore de campagne d'inventaire physique, d'import ou d'export Excel, ni de notifications par e-mail.
+- **Inventaire** : pas encore de campagne d'inventaire physique, d'import de données, d'export Excel (l'export CSV de la liste existe) ni de notifications par e-mail.
 - **HTTPS** : non configuré avec Docker (usage en réseau local) ; Vercel le fournit.
 - **Tests automatisés** : pas encore écrits.
