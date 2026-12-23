@@ -34,6 +34,14 @@ interface PlanSite {
   buildings: { loc: LocationRef; rooms: LocationRef[] }[];
 }
 
+// Types de lieux dans lesquels un lieu peut être placé (même règle que l'API)
+const PARENT_TYPES: Record<string, string[]> = {
+  site: [],
+  batiment: ['site'],
+  bureau: ['batiment'],
+  salle: ['batiment'],
+};
+
 // Type proposé par défaut pour un lieu créé à l'intérieur d'un autre
 const NEXT_TYPE: Record<string, string> = {
   site: 'batiment',
@@ -152,6 +160,30 @@ export class ReferencesTab implements OnInit {
     return rows.filter((row) => !excluded.has(row.id));
   });
 
+  // Lieux dans lesquels on peut placer un lieu du type choisi (un bureau : les bâtiments seulement...)
+  protected parentOptions(): LocationRow[] {
+    const allowed = PARENT_TYPES[this.fType] ?? [];
+    return this.parentChoices().filter((row) => allowed.includes(row.type));
+  }
+
+  protected needsParent() {
+    return (PARENT_TYPES[this.fType] ?? []).length > 0;
+  }
+
+  // Quand on change de type, le lieu parent n'est gardé que s'il convient encore
+  protected onTypeChange() {
+    if (!this.needsParent()) {
+      this.fParent = null;
+    } else if (!this.parentOptions().some((row) => row.id === this.fParent)) {
+      this.fParent = null;
+    }
+  }
+
+  // Un lieu qui en contient d'autres ne peut pas changer de type
+  protected hasChildren(id: number | null) {
+    return id !== null && (this.data()?.locations ?? []).some((l) => l.parentId === id);
+  }
+
   protected readonly count = computed(() => {
     const d = this.data();
     if (!d) return 0;
@@ -209,6 +241,7 @@ export class ReferencesTab implements OnInit {
       parentId === null ? null : (this.data()?.locations.find((l) => l.id === parentId) ?? null);
     this.fParent = parent ? parent.id : null;
     this.fType = parent ? (NEXT_TYPE[parent.type] ?? 'salle') : 'site';
+    this.onTypeChange();
     this.openDialog({ mode: 'add', id: null });
   }
 
@@ -258,6 +291,12 @@ export class ReferencesTab implements OnInit {
     this.submitted.set(true);
     const label = this.fLabel.trim();
     if (!label) return;
+    if (this.section() === 'locations' && this.needsParent() && this.fParent === null) {
+      this.dialogError.set(
+        'Choisissez le lieu qui contient celui-ci (un bâtiment pour un bureau ou une salle, un site pour un bâtiment).',
+      );
+      return;
+    }
 
     const id = current.id;
     const adding = current.mode === 'add';
