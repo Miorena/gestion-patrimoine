@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Gestion du patrimoine">
+  <rect width="64" height="64" rx="14" fill="#1f3a5f"/>
+  <g fill="#ffffff">
+    <path d="M32 10 9 26h46z"/>
+    <rect x="13" y="30" width="8" height="19" rx="1"/>
+    <rect x="28" y="30" width="8" height="19" rx="1"/>
+    <rect x="43" y="30" width="8" height="19" rx="1"/>
+    <rect x="9" y="52" width="46" height="5" rx="1.5"/>
+  </g>
+</svg>
