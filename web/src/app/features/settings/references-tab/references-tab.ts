@@ -341,6 +341,15 @@ export class ReferencesTab implements OnInit {
   }
 
   // ----- Suppression avec confirmation -----
+  // Suppression d'un local depuis sa fenêtre de modification : on ferme la fenêtre puis on demande confirmation
+  protected deleteFromDialog() {
+    const current = this.dialog();
+    const location = this.data()?.locations.find((l) => l.id === current?.id);
+    if (!current || !location) return;
+    this.dialog.set(null);
+    this.askDelete('locations', location.id, location.name);
+  }
+
   protected askDelete(section: Section, id: number, name: string) {
     this.pending.set({ section, id, name });
   }

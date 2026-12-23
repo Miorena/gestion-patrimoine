@@ -147,8 +147,12 @@ export class ReferencesService {
       await remove();
     } catch (error) {
       // 23503 : clé étrangère ; 23001 : clé étrangère déclarée ON DELETE RESTRICT
-      const code = (error as { driverError?: { code?: string } })?.driverError?.code;
-      if (error instanceof QueryFailedError && (code === '23503' || code === '23001')) {
+      const code = (error as { driverError?: { code?: string } })?.driverError
+        ?.code;
+      if (
+        error instanceof QueryFailedError &&
+        (code === '23503' || code === '23001')
+      ) {
         throw new ConflictException(message);
       }
       throw error;
@@ -274,7 +278,11 @@ export class ReferencesService {
   }
 
   // Vérifie le type du lieu par rapport à son parent (et à ses enfants quand on le modifie)
-  private async assertHierarchy(type: string, parentId: number | null, selfId?: number) {
+  private async assertHierarchy(
+    type: string,
+    parentId: number | null,
+    selfId?: number,
+  ) {
     const allowed = PARENT_TYPES[type] ?? [];
     const subject = TYPE_LABELS[type] ?? type;
     const article = subject.charAt(0).toUpperCase() + subject.slice(1);
@@ -285,7 +293,10 @@ export class ReferencesService {
         );
     } else {
       const parent = await this.locations.findOneBy({ id: parentId });
-      if (!parent) throw new BadRequestException('La localisation parente est introuvable.');
+      if (!parent)
+        throw new BadRequestException(
+          'La localisation parente est introuvable.',
+        );
       if (!allowed.includes(parent.type)) {
         throw new BadRequestException(
           allowed.length === 0
@@ -296,7 +307,9 @@ export class ReferencesService {
     }
     if (selfId) {
       const children = await this.locations.findBy({ parentId: selfId });
-      const bad = children.find((child) => !(PARENT_TYPES[child.type] ?? []).includes(type));
+      const bad = children.find(
+        (child) => !(PARENT_TYPES[child.type] ?? []).includes(type),
+      );
       if (bad)
         throw new BadRequestException(
           `Ce lieu contient ${TYPE_LABELS[bad.type]} (« ${bad.name} ») : il ne peut pas devenir ${TYPE_LABELS[type]}.`,

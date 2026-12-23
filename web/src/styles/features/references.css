@@ -236,6 +236,15 @@
   gap: 0.5rem;
   margin-top: 0.3rem;
 }
+.dlg-delete {
+  margin-right: auto;
+  color: var(--danger);
+  border-color: var(--danger);
+  background: transparent;
+}
+.dlg-delete:hover:not(:disabled) {
+  background: rgba(192, 57, 43, 0.08);
+}
 .dlg-danger {
   color: #fff;
   background: var(--danger);

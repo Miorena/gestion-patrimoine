@@ -515,6 +515,16 @@
         }
 
         <div class="dlg-actions">
+          @if (section() === 'locations' && current.mode === 'edit' && fType === 'local') {
+            <button
+              type="button"
+              class="btn dlg-delete"
+              [disabled]="busy()"
+              (click)="deleteFromDialog()"
+            >
+              Supprimer ce local
+            </button>
+          }
           <button type="button" class="btn" [disabled]="busy()" (click)="closeDialog()">
             Annuler
           </button>
