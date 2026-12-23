@@ -35,7 +35,7 @@
     (close)="decision.set(null)"
   >
     @if (decision(); as d) {
-      <form class="modal-body" (ngSubmit)="confirm()">
+      <form class="modal-body" (submit)="$event.preventDefault(); confirm()">
         @if (d.mode === 'validate') {
           <h2 id="decision-title">Valider la sortie ?</h2>
           <p class="muted">

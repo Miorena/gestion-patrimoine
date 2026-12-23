@@ -494,26 +494,47 @@
 
         @if (section() === 'locations') {
           <div class="field">
-            <label for="ref-parent">Situé dans</label>
-            <select id="ref-parent" name="fParent" [(ngModel)]="fParent">
-              <option [ngValue]="null">Aucun (lieu principal)</option>
-              @for (parent of parentChoices(); track parent.id) {
-                <option [ngValue]="parent.id">{{ parent.path }}</option>
-              }
-            </select>
-            <small class="dlg-hint"
-              >Le lieu qui contient celui-ci, par exemple le bâtiment d'un bureau. « Aucun » pour un
-              site.</small
-            >
-          </div>
-          <div class="field">
             <label for="ref-type">Type</label>
-            <select id="ref-type" name="fType" [(ngModel)]="fType">
+            <select
+              id="ref-type"
+              name="fType"
+              [(ngModel)]="fType"
+              (ngModelChange)="onTypeChange()"
+              [disabled]="current.mode === 'edit' && hasChildren(current.id)"
+            >
               @for (key of typeKeys; track key) {
                 <option [value]="key">{{ typeLabels[key] }}</option>
               }
             </select>
+            <small class="dlg-hint">
+              {{
+                current.mode === 'edit' && hasChildren(current.id)
+                  ? "Ce lieu en contient d'autres : son type ne peut pas être modifié."
+                  : 'Un site est un lieu principal ; un bâtiment est dans un site ; un bureau ou une salle est dans un bâtiment.'
+              }}
+            </small>
           </div>
+          @if (needsParent()) {
+            <div class="field">
+              <label for="ref-parent">
+                {{ fType === 'batiment' ? 'Situé dans le site' : 'Situé dans le bâtiment' }}
+                <span class="req">*</span>
+              </label>
+              <select id="ref-parent" name="fParent" [(ngModel)]="fParent">
+                <option [ngValue]="null" disabled>Choisir…</option>
+                @for (parent of parentOptions(); track parent.id) {
+                  <option [ngValue]="parent.id">{{ parent.path }}</option>
+                }
+              </select>
+              @if (parentOptions().length === 0) {
+                <small class="dlg-hint">
+                  {{
+                    fType === 'batiment' ? "Créez d'abord un site." : "Créez d'abord un bâtiment."
+                  }}
+                </small>
+              }
+            </div>
+          }
         }
 
         <div class="dlg-actions">

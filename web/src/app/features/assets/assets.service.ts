@@ -42,6 +42,9 @@ export class AssetsService {
 
   // Dernières pages de biens reçues, gardées en mémoire (jamais sur disque) pour un affichage immédiat
   private readonly listCache = new Map<string, AssetPage>();
+  // Dernières fiches et historiques reçus, pour afficher un bien aussitôt quand on y revient
+  private readonly detailCache = new Map<number, Asset>();
+  private readonly historyCache = new Map<number, HistoryEntry[]>();
 
   constructor() {
     effect(() => {
@@ -52,7 +55,7 @@ export class AssetsService {
     effect(() => {
       this.auth.user();
       this.resetLookups();
-      this.listCache.clear();
+      this.clearCaches();
     });
   }
   private resetLookups() {
@@ -100,18 +103,33 @@ export class AssetsService {
     if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
     if (filters.stateId) params = params.set('stateId', filters.stateId);
     if (filters.sort) params = params.set('sort', filters.sort);
-    return this.http.get(`${this.url}/export`, {
-      params,
-      responseType: 'blob',
-    });
+    return this.http.get(`${this.url}/export`, { params, responseType: 'blob' });
+  }
+
+  cachedAsset(id: number): Asset | undefined {
+    return this.detailCache.get(id);
+  }
+
+  cachedHistory(id: number): HistoryEntry[] | undefined {
+    return this.historyCache.get(id);
   }
 
   get(id: number) {
-    return this.http.get<Asset>(`${this.url}/${id}`);
+    return this.http
+      .get<Asset>(`${this.url}/${id}`)
+      .pipe(tap((asset) => this.detailCache.set(id, asset)));
   }
 
   history(id: number) {
-    return this.http.get<HistoryEntry[]>(`${this.url}/${id}/history`);
+    return this.http
+      .get<HistoryEntry[]>(`${this.url}/${id}/history`)
+      .pipe(tap((entries) => this.historyCache.set(id, entries)));
+  }
+
+  private clearCaches() {
+    this.listCache.clear();
+    this.detailCache.clear();
+    this.historyCache.clear();
   }
 
   // Historique de tous les biens (page « Historique » du menu)
@@ -123,25 +141,21 @@ export class AssetsService {
       .set('order', filters.order);
     if (filters.search) params = params.set('search', filters.search);
     if (filters.action) params = params.set('action', filters.action);
-    return this.http.get<Page<GlobalHistoryEntry>>(`${this.url}/history`, {
-      params,
-    });
+    return this.http.get<Page<GlobalHistoryEntry>>(`${this.url}/history`, { params });
   }
 
   create(payload: AssetPayload) {
-    return this.http.post<Asset>(this.url, payload).pipe(tap(() => this.listCache.clear()));
+    return this.http.post<Asset>(this.url, payload).pipe(tap(() => this.clearCaches()));
   }
 
   update(id: number, payload: Partial<AssetPayload>) {
-    return this.http
-      .patch<Asset>(`${this.url}/${id}`, payload)
-      .pipe(tap(() => this.listCache.clear()));
+    return this.http.patch<Asset>(`${this.url}/${id}`, payload).pipe(tap(() => this.clearCaches()));
   }
 
   validateAcquisition(id: number) {
     return this.http
       .post<Asset>(`${this.url}/${id}/validate-acquisition`, {})
-      .pipe(tap(() => this.listCache.clear()));
+      .pipe(tap(() => this.clearCaches()));
   }
 
   // ----- Affectations -----

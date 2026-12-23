@@ -290,9 +290,11 @@ export class AssetPanel {
     }
     if (this.asset()?.id === id) return; // déjà chargé (par exemple juste après une création)
 
-    this.asset.set(null);
-    this.history.set([]);
-    this.loading.set(true);
+    // Fiche déjà vue : on l'affiche tout de suite, puis on la rafraîchit en arrière-plan
+    const cached = this.assetsService.cachedAsset(id);
+    this.asset.set(cached ?? null);
+    this.loading.set(!cached);
+    this.history.set(this.assetsService.cachedHistory(id) ?? []);
     this.assetsService.get(id).subscribe({
       next: (asset) => {
         if (this.assetId() !== id) return; // un autre bien a été sélectionné entre-temps

@@ -20,6 +20,21 @@ import {
   UpdateLocationDto,
 } from './dto/references.dto';
 
+// Hiérarchie des localisations : un site est un lieu principal, un bâtiment est dans un site,
+// un bureau ou une salle est dans un bâtiment
+const PARENT_TYPES: Record<string, string[]> = {
+  site: [],
+  batiment: ['site'],
+  bureau: ['batiment'],
+  salle: ['batiment'],
+};
+const TYPE_LABELS: Record<string, string> = {
+  site: 'un site',
+  batiment: 'un bâtiment',
+  bureau: 'un bureau',
+  salle: 'une salle',
+};
+
 // États dont dépend le fonctionnement de l'application (mise en service, affectation, sortie...) :
 // on ne peut ni les renommer ni les supprimer. Les états créés par l'administrateur sont libres.
 const SYSTEM_STATES = [
@@ -133,9 +148,12 @@ export class ReferencesService {
     try {
       await remove();
     } catch (error) {
+      // 23503 : clé étrangère ; 23001 : clé étrangère déclarée ON DELETE RESTRICT
+      const code = (error as { driverError?: { code?: string } })?.driverError
+        ?.code;
       if (
         error instanceof QueryFailedError &&
-        (error as QueryFailedError & { code?: string }).code === '23503'
+        (code === '23503' || code === '23001')
       ) {
         throw new ConflictException(message);
       }
@@ -261,6 +279,46 @@ export class ReferencesService {
     }
   }
 
+  // Vérifie le type du lieu par rapport à son parent (et à ses enfants quand on le modifie)
+  private async assertHierarchy(
+    type: string,
+    parentId: number | null,
+    selfId?: number,
+  ) {
+    const allowed = PARENT_TYPES[type] ?? [];
+    const subject = TYPE_LABELS[type] ?? type;
+    const article = subject.charAt(0).toUpperCase() + subject.slice(1);
+    if (parentId === null) {
+      if (allowed.length > 0)
+        throw new BadRequestException(
+          `${article} doit être situé${type === 'salle' ? 'e' : ''} dans ${TYPE_LABELS[allowed[0]]}.`,
+        );
+    } else {
+      const parent = await this.locations.findOneBy({ id: parentId });
+      if (!parent)
+        throw new BadRequestException(
+          'La localisation parente est introuvable.',
+        );
+      if (!allowed.includes(parent.type)) {
+        throw new BadRequestException(
+          allowed.length === 0
+            ? `${article} est un lieu principal : il ne peut pas être situé dans un autre lieu.`
+            : `${article} doit être situé${type === 'salle' ? 'e' : ''} dans ${TYPE_LABELS[allowed[0]]}, et non dans ${TYPE_LABELS[parent.type]}.`,
+        );
+      }
+    }
+    if (selfId) {
+      const children = await this.locations.findBy({ parentId: selfId });
+      const bad = children.find(
+        (child) => !(PARENT_TYPES[child.type] ?? []).includes(type),
+      );
+      if (bad)
+        throw new BadRequestException(
+          `Ce lieu contient ${TYPE_LABELS[bad.type]} (« ${bad.name} ») : il ne peut pas devenir ${TYPE_LABELS[type]}.`,
+        );
+    }
+  }
+
   // Deux localisations ne portent pas le même nom sous le même parent
   private async assertNameFree(
     name: string,
@@ -284,6 +342,7 @@ export class ReferencesService {
   async createLocation(dto: CreateLocationDto) {
     const parentId = dto.parentId ?? null;
     await this.assertParent(parentId);
+    await this.assertHierarchy(dto.type, parentId);
     await this.assertNameFree(dto.name, parentId);
     const saved = await this.locations.save(
       this.locations.create({ name: dto.name, type: dto.type, parentId }),
@@ -305,6 +364,12 @@ export class ReferencesService {
       dto.parentId === undefined ? location.parentId : (dto.parentId ?? null);
     const name = dto.name ?? location.name;
     await this.assertParent(parentId, id);
+    // On ne revérifie la hiérarchie que si le type ou l'emplacement change : renommer un lieu
+    // déjà incohérent reste possible, le temps de le corriger
+    const type = dto.type ?? location.type;
+    if (type !== location.type || parentId !== location.parentId) {
+      await this.assertHierarchy(type, parentId, id);
+    }
     await this.assertNameFree(name, parentId, id);
     await this.locations.update(id, {
       name,

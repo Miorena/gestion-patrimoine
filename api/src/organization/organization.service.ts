@@ -19,6 +19,7 @@ import { Service } from './entities/service.entity';
 // Codes d'erreur PostgreSQL
 const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
+const RESTRICT_VIOLATION = '23001'; // clé étrangère déclarée ON DELETE RESTRICT
 
 @Injectable()
 export class OrganizationService {
@@ -176,7 +177,10 @@ export class OrganizationService {
     try {
       await repository.remove(entity);
     } catch (error) {
-      if (this.isViolation(error, FOREIGN_KEY_VIOLATION))
+      if (
+        this.isViolation(error, FOREIGN_KEY_VIOLATION) ||
+        this.isViolation(error, RESTRICT_VIOLATION)
+      )
         throw new ConflictException(inUseMessage);
       throw error;
     }
