@@ -99,15 +99,17 @@
               </select>
             </div>
 
-            <div class="field">
-              <label for="asg-agent">Agent (facultatif)</label>
-              <select id="asg-agent" formControlName="agentId">
-                <option [ngValue]="null">Aucun agent en particulier</option>
-                @for (agent of agents(); track agent.id) {
-                  <option [ngValue]="agent.id">{{ agent.firstName }} {{ agent.lastName }}</option>
-                }
-              </select>
-            </div>
+            @if (!isBuilding()) {
+              <div class="field">
+                <label for="asg-agent">Agent (facultatif)</label>
+                <select id="asg-agent" formControlName="agentId">
+                  <option [ngValue]="null">Aucun agent en particulier</option>
+                  @for (agent of agents(); track agent.id) {
+                    <option [ngValue]="agent.id">{{ agent.firstName }} {{ agent.lastName }}</option>
+                  }
+                </select>
+              </div>
+            }
           }
 
           @if (isLot()) {

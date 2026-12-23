@@ -54,13 +54,21 @@ export class AssetExits {
 
   protected readonly isLot = computed(() => this.asset().managedByLot);
   protected readonly alreadyOut = computed(() => this.asset().state.isFinal);
+  protected readonly notValidated = computed(() => !this.asset().acquisitionValidated);
   protected readonly canOpenForm = computed(
-    () => this.canRequest() && !this.alreadyOut() && (this.summary()?.available ?? 0) > 0,
+    () =>
+      this.canRequest() &&
+      !this.alreadyOut() &&
+      !this.notValidated() &&
+      (this.summary()?.available ?? 0) > 0,
   );
 
   // Pourquoi on ne peut pas demander la sortie (affiché sous le bouton)
   protected readonly hint = computed(() => {
     const s = this.summary();
+    if (this.canRequest() && !this.alreadyOut() && this.notValidated()) {
+      return 'L’enregistrement du bien doit être validé avant de demander sa sortie.';
+    }
     if (!this.canRequest() || !s || this.alreadyOut() || s.available > 0) return null;
     if (s.assigned > 0) {
       return this.isLot()

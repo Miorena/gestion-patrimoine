@@ -110,6 +110,11 @@ export class ExitsService {
   async request(assetId: number, dto: RequestExitDto, userId: number) {
     await this.dataSource.transaction(async (manager) => {
       const asset = await this.lockAsset(manager, assetId);
+      if (!asset.acquisitionValidated) {
+        throw new ConflictException(
+          'L’enregistrement du bien doit être validé avant de demander sa sortie.',
+        );
+      }
       const state = await manager.findOneBy(State, { id: asset.stateId });
       if (state?.isFinal)
         throw new ConflictException('Ce bien est déjà sorti du patrimoine.');

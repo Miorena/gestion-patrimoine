@@ -10,6 +10,7 @@ import { AssetHistory } from '../assets/entities/asset-history.entity';
 import { Asset } from '../assets/entities/asset.entity';
 import { getReservedQuantities } from '../common/stock';
 import { createVoucher, VoucherPlace } from '../documents/voucher';
+import { Category } from '../lookups/entities/category.entity';
 import { State } from '../lookups/entities/state.entity';
 import { Agent } from '../organization/entities/agent.entity';
 import { Service } from '../organization/entities/service.entity';
@@ -89,6 +90,7 @@ export class AssignmentsService {
     await this.dataSource.transaction(async (manager) => {
       const asset = await this.lockAssignableAsset(manager, assetId);
       const destination = await this.resolveDestination(manager, dto);
+      await this.assertAgentAllowed(manager, asset, destination);
 
       // Unités libres = quantité − affectées − réservées par une demande de sortie en attente
       const { assigned, pending } = await getReservedQuantities(
@@ -162,6 +164,7 @@ export class AssignmentsService {
       const asset = await this.lockAssignableAsset(manager, assetId);
       const source = await this.findActive(manager, assetId, assignmentId);
       const destination = await this.resolveDestination(manager, dto);
+      await this.assertAgentAllowed(manager, asset, destination);
 
       const quantity = asset.managedByLot
         ? (dto.quantity ?? source.quantity)
@@ -324,6 +327,23 @@ export class AssignmentsService {
         'Affectation en cours introuvable pour ce bien.',
       );
     return row;
+  }
+
+  // Un bien immobilier est affecté à un service, jamais à un agent en particulier
+  private async assertAgentAllowed(
+    manager: EntityManager,
+    asset: Asset,
+    destination: Destination,
+  ) {
+    if (!destination.agent) return;
+    const category = await manager.findOneByOrFail(Category, {
+      id: asset.categoryId,
+    });
+    if (category.family === 'immobilier') {
+      throw new BadRequestException(
+        'Un bien immobilier est affecté à un service, pas à un agent.',
+      );
+    }
   }
 
   // Le service doit exister et l'agent (facultatif) doit appartenir à ce service

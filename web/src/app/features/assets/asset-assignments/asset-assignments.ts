@@ -64,6 +64,8 @@ export class AssetAssignments {
     () => this.summary()?.items.filter((item) => !item.active) ?? [],
   );
   protected readonly isLot = computed(() => this.asset().managedByLot);
+  // Un bien immobilier est affecté à un service, jamais à un agent
+  protected readonly isBuilding = computed(() => this.asset().category.family === 'immobilier');
 
   // Pourcentage de la barre (lots)
   protected readonly assignedPercent = computed(() => {
@@ -207,12 +209,16 @@ export class AssetAssignments {
     let message: string;
 
     if (dialog.mode === 'assign') {
-      request = this.assetsService.assign(assetId, { serviceId: serviceId!, agentId, ...common });
+      request = this.assetsService.assign(assetId, {
+        serviceId: serviceId!,
+        agentId: this.isBuilding() ? null : agentId,
+        ...common,
+      });
       message = 'Bien affecté.';
     } else if (dialog.mode === 'transfer') {
       request = this.assetsService.transfer(assetId, dialog.row.id, {
         serviceId: serviceId!,
-        agentId,
+        agentId: this.isBuilding() ? null : agentId,
         ...common,
       });
       message = 'Bien transféré.';
