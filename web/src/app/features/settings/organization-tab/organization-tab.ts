@@ -180,6 +180,8 @@ export class OrganizationTab {
   }
 
   protected closeForm() {
+    this.nameControl.markAsUntouched();
+    this.agentForm.markAsUntouched();
     this.formDialog()?.nativeElement.close();
     this.dialog.set(null);
     this.dialogError.set(null);

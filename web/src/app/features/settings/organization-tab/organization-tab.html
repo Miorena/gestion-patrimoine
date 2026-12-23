@@ -395,7 +395,13 @@
           <span></span>
         }
         <div class="org-btn-row">
-          <button type="button" class="btn" [disabled]="busy()" (click)="closeForm()">
+          <button
+            type="button"
+            class="btn"
+            [disabled]="busy()"
+            (mousedown)="$event.preventDefault()"
+            (click)="closeForm()"
+          >
             Annuler
           </button>
           <button type="submit" class="btn btn-primary" [disabled]="busy()">
