@@ -232,8 +232,7 @@
       <div class="plan-legend" aria-label="Types de lieux">
         <span class="plan-chip pc-site">Site</span>
         <span class="plan-chip pc-batiment">Bâtiment</span>
-        <span class="plan-chip pc-bureau">Bureau</span>
-        <span class="plan-chip pc-salle">Salle</span>
+        <span class="plan-chip pc-local">Local</span>
       </div>
 
       <div class="plan-grid">
@@ -400,16 +399,9 @@
                   <button
                     type="button"
                     class="plan-add"
-                    (click)="openAddIn(building.loc.id, 'bureau')"
+                    (click)="openAddIn(building.loc.id, 'local')"
                   >
-                    + Bureau
-                  </button>
-                  <button
-                    type="button"
-                    class="plan-add"
-                    (click)="openAddIn(building.loc.id, 'salle')"
-                  >
-                    + Salle
+                    + Local
                   </button>
                 </div>
               </section>
@@ -493,46 +485,31 @@
         }
 
         @if (section() === 'locations') {
-          <div class="field">
-            <label for="ref-type">Type</label>
-            <select
-              id="ref-type"
-              name="fType"
-              [(ngModel)]="fType"
-              (ngModelChange)="onTypeChange()"
-              [disabled]="current.mode === 'edit' && hasChildren(current.id)"
-            >
-              @for (key of typeKeys; track key) {
-                <option [value]="key">{{ typeLabels[key] }}</option>
-              }
-            </select>
-            <small class="dlg-hint">
+          <!-- Le type est décidé par le bouton cliqué dans le plan : on ne le demande jamais -->
+          @if (current.mode === 'add') {
+            <p class="dlg-context">
               {{
-                current.mode === 'edit' && hasChildren(current.id)
-                  ? "Ce lieu en contient d'autres : son type ne peut pas être modifié."
-                  : 'Un site est un lieu principal ; un bâtiment est dans un site ; un bureau ou une salle est dans un bâtiment.'
+                fType === 'site'
+                  ? 'Nouveau site (lieu principal)'
+                  : fType === 'batiment'
+                    ? 'Nouveau bâtiment dans'
+                    : 'Nouveau local dans'
               }}
-            </small>
-          </div>
-          @if (needsParent()) {
+              @if (fType !== 'site') {
+                <strong>{{ parentPath() }}</strong>
+              }
+            </p>
+          } @else if (needsParent()) {
             <div class="field">
               <label for="ref-parent">
-                {{ fType === 'batiment' ? 'Situé dans le site' : 'Situé dans le bâtiment' }}
-                <span class="req">*</span>
+                Déplacer {{ fType === 'batiment' ? 'dans le site' : 'dans le bâtiment' }}
               </label>
               <select id="ref-parent" name="fParent" [(ngModel)]="fParent">
-                <option [ngValue]="null" disabled>Choisir…</option>
                 @for (parent of parentOptions(); track parent.id) {
                   <option [ngValue]="parent.id">{{ parent.path }}</option>
                 }
               </select>
-              @if (parentOptions().length === 0) {
-                <small class="dlg-hint">
-                  {{
-                    fType === 'batiment' ? "Créez d'abord un site." : "Créez d'abord un bâtiment."
-                  }}
-                </small>
-              }
+              <small class="dlg-hint">Laissez tel quel pour ne pas déplacer ce lieu.</small>
             </div>
           }
         }

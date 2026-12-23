@@ -13,7 +13,7 @@ const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 // Niveaux possibles d'une localisation
-export const LOCATION_TYPES = ['site', 'batiment', 'bureau', 'salle'] as const;
+export const LOCATION_TYPES = ['site', 'batiment', 'local'] as const;
 
 export class CreateCategoryDto {
   @Transform(trim)

@@ -38,16 +38,13 @@ interface PlanSite {
 const PARENT_TYPES: Record<string, string[]> = {
   site: [],
   batiment: ['site'],
-  bureau: ['batiment'],
-  salle: ['batiment'],
+  local: ['batiment'],
 };
 
 // Type proposé par défaut pour un lieu créé à l'intérieur d'un autre
 const NEXT_TYPE: Record<string, string> = {
   site: 'batiment',
-  batiment: 'bureau',
-  bureau: 'salle',
-  salle: 'salle',
+  batiment: 'local',
 };
 
 const FAMILY_LABELS: Record<string, string> = {
@@ -129,7 +126,7 @@ export class ReferencesTab implements OnInit {
     return rows;
   });
 
-  // Plan imbriqué : chaque site contient ses bâtiments (avec leurs bureaux et salles) et ses lieux directs
+  // Plan imbriqué : chaque site contient ses bâtiments (avec leurs locaux) et ses lieux directs
   protected readonly plan = computed<PlanSite[]>(() => {
     const all = this.data()?.locations ?? [];
     const childrenOf = (id: number) => all.filter((l) => l.parentId === id);
@@ -139,13 +136,22 @@ export class ReferencesTab implements OnInit {
     const isContainer = (l: LocationRef) => l.type === 'site' || l.type === 'batiment';
     return all
       .filter((l) => l.parentId === null)
-      .map((site) => ({
-        loc: site,
-        direct: childrenOf(site.id).filter((l) => !isContainer(l)),
-        buildings: childrenOf(site.id)
+      .map((site) => {
+        const buildings = childrenOf(site.id)
           .filter(isContainer)
-          .map((b) => ({ loc: b, rooms: descendants(b.id).filter((l) => !isContainer(l)) })),
-      }));
+          // Tout ce qui est dans un bâtiment est affiché, quel que soit son type : une donnée incohérente
+          // (une salle dans un bureau, un bâtiment dans un bâtiment) reste ainsi visible et corrigeable
+          .map((b) => ({ loc: b, rooms: descendants(b.id) }));
+        const inBuildings = new Set<number>(
+          buildings.flatMap((b) => [b.loc.id, ...b.rooms.map((r) => r.id)]),
+        );
+        return {
+          loc: site,
+          // Le reste du site (lieux placés directement dans le site, et leurs propres enfants)
+          direct: descendants(site.id).filter((l) => !inBuildings.has(l.id)),
+          buildings,
+        };
+      });
   });
 
   // Parents proposés : toutes les localisations, sauf celle qu'on modifie et ses descendants (pas de boucle)
@@ -179,9 +185,9 @@ export class ReferencesTab implements OnInit {
     }
   }
 
-  // Un lieu qui en contient d'autres ne peut pas changer de type
-  protected hasChildren(id: number | null) {
-    return id !== null && (this.data()?.locations ?? []).some((l) => l.parentId === id);
+  // Chemin complet du lieu parent choisi (« Siège › Bâtiment A1 »), affiché à l'ajout
+  protected parentPath() {
+    return this.locationRows().find((row) => row.id === this.fParent)?.path ?? '';
   }
 
   protected readonly count = computed(() => {
@@ -240,12 +246,12 @@ export class ReferencesTab implements OnInit {
     const parent =
       parentId === null ? null : (this.data()?.locations.find((l) => l.id === parentId) ?? null);
     this.fParent = parent ? parent.id : null;
-    this.fType = parent ? (NEXT_TYPE[parent.type] ?? 'salle') : 'site';
+    this.fType = parent ? (NEXT_TYPE[parent.type] ?? 'local') : 'site';
     this.onTypeChange();
     this.openDialog({ mode: 'add', id: null });
   }
 
-  // Ajout depuis le plan : le lieu parent et le type sont déjà connus (« + Bureau », « + Salle », « + Ajouter un bâtiment »)
+  // Ajout depuis le plan : le lieu parent et le type sont déjà connus (« + Local », « + Ajouter un bâtiment »)
   protected openAddIn(parentId: number | null, type: string) {
     this.fLabel = '';
     this.fParent = parentId;
@@ -293,7 +299,7 @@ export class ReferencesTab implements OnInit {
     if (!label) return;
     if (this.section() === 'locations' && this.needsParent() && this.fParent === null) {
       this.dialogError.set(
-        'Choisissez le lieu qui contient celui-ci (un bâtiment pour un bureau ou une salle, un site pour un bâtiment).',
+        'Choisissez où placer ce lieu (un site pour un bâtiment, un bâtiment pour un local).',
       );
       return;
     }
