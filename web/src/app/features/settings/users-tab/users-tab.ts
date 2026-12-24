@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -22,7 +31,10 @@ export class UsersTab {
   protected readonly roles = signal<RoleOption[]>([]);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly creating = signal(false); // le formulaire d'ajout est ouvert
+  protected readonly creating = signal(false); // la fenêtre d'ajout est ouverte
+  private readonly createDialog = viewChild<ElementRef<HTMLDialogElement>>('createDialog');
+  protected readonly createError = signal<string | null>(null); // erreur de l'API affichée dans la fenêtre
+  protected readonly showPassword = signal(false); // bouton « œil » du mot de passe
   protected readonly saving = signal(false);
 
   // Recherche, filtre par rôle et menu « … » d'une ligne
@@ -171,11 +183,24 @@ export class UsersTab {
 
   protected openForm() {
     this.form.reset();
+    this.createError.set(null);
+    this.showPassword.set(false);
     this.creating.set(true);
+    // Ouverture en fenêtre modale, puis focus sur le premier champ
+    const dialog = this.createDialog()?.nativeElement;
+    dialog?.showModal();
+    setTimeout(() => dialog?.querySelector<HTMLElement>('input')?.focus());
   }
 
   protected closeForm() {
+    this.createDialog()?.nativeElement.close();
     this.creating.set(false);
+    this.createError.set(null);
+  }
+
+  // Un clic sur le fond assombri ferme la fenêtre, sauf pendant l'envoi
+  protected onCreateBackdrop(event: MouseEvent) {
+    if (event.target === event.currentTarget && !this.saving()) this.closeForm();
   }
 
   protected submit() {
@@ -188,13 +213,13 @@ export class UsersTab {
     this.usersService.create({ name, email, password, roleId: roleId as number }).subscribe({
       next: (user) => {
         this.saving.set(false);
-        this.creating.set(false);
+        this.closeForm();
         this.toast.success(`Utilisateur « ${user.name} » ajouté.`);
         this.load();
       },
       error: (error) => {
         this.saving.set(false);
-        this.toast.error(errorMessage(error));
+        this.createError.set(errorMessage(error)); // ex. nom ou adresse déjà utilisé : affiché dans la fenêtre
       },
     });
   }
